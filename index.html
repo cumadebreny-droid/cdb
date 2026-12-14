@@ -235,11 +235,11 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
 async function signOut(){try{if(chan){SB.removeChannel(chan);chan=null}await SB.auth.signOut()}catch(e){}session=null;level=null;loaded=false;base=new Map();pending=new Map();lsSet('base',null);lsSet('pend',null);S=implode(new Map());S.me=null;view={v:'list'};render()}
 
 /* ---------- écrans de connexion ---------- */
-let lg={step:'tel'};
+let lg={step:'mail'};
 function prodGate(a){
  if(!SB){a.innerHTML=`<h2>Configuration</h2><div class="card"><p>L'appli n'est pas encore reliée à sa base de données (fichier config.js).</p></div>`;return}
  if(!session){
-  if(lg.step==='mail'||lg.step==='mail2'){a.innerHTML=`<h2>Connexion par e-mail</h2><div class="card"><label for="em">Adresse e-mail</label><input id="em" type="email" inputmode="email" autocomplete="email" value="${esc(lg.em||'')}">
+  if(lg.step==='mail'||lg.step==='mail2'){a.innerHTML=`<h2>Connexion</h2><div class="card"><label for="em">Adresse e-mail</label><input id="em" type="email" inputmode="email" autocomplete="email" value="${esc(lg.em||'')}">
    ${lg.step==='mail2'?`<p class="prev">E-mail envoyé à ${esc(lg.em)}. Tapez ici le code qu'il contient (pensez à regarder dans les courriers indésirables). Vous pouvez aussi ouvrir le lien de l'e-mail sur cet appareil.</p><label for="pin">Code reçu</label><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><button class="btn" id="go">Se connecter</button><button class="btn sec" id="send">Renvoyer l'e-mail</button>`:`<button class="btn" id="send">Recevoir un code par e-mail</button>`}
    <p class="hint">Une seule fois par appareil : ensuite, l'appli reste connectée.</p></div><button class="lnk" id="bytel">Se connecter avec le numéro de portable</button>`;
    $('#bytel').onclick=()=>{lg={step:'tel'};render()};
@@ -426,7 +426,7 @@ function joinOpen(a,u){const j=lg.j||(lg.j={acts:[],adm:[]});
   if(!j.n.trim()||!soc){toast('Indiquez votre nom et votre société');return}if(!j.acts.length){toast('Cochez au moins une activité');return}if(!u.email&&!j.tel.trim()){toast('Indiquez votre portable');return}
   $('#jok').disabled=true;const{data,error}=await SB.rpc('cdb_join_open',{jn:j.n.trim(),jtel:j.tel.trim(),jsoc:soc,jacts:j.acts,jadm:j.adm});$('#jok').disabled=false;
   if(error){toast(isNet(error)?'Pas de réseau : réessayez':'Erreur : '+error.message);return}if(data!=='ok'){toast(data);return}
-  lg={step:''};loaded=false;render();await load();toast('Bienvenue ! Votre inscription est enregistrée')}}
+  lg={step:'mail'};loaded=false;render();await load();toast('Bienvenue ! Votre inscription est enregistrée')}}
 
 /* ---------- notifications sur le téléphone (Web Push) ---------- */
 const b64u={enc:b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
