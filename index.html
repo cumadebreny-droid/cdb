@@ -353,6 +353,28 @@ function bindEdu(a){a.querySelectorAll('[data-edu]').forEach(b=>b.onclick=()=>{v
  $('#esn')&&($('#esn').onkeydown=e=>{if(e.key==='Enter')$('#esok').click()});
  $('#chsoc')&&($('#chsoc').onclick=()=>{setSoc('');render()})}
 
+/* ---------- modifier son retour tant que personne n'a repris la machine ---------- */
+const canEditRet=m=>m&&m.etat==='libre'&&m.dernier===S.me&&!!S.me;
+function retEdit(a){const m=M(view.id);if(!canEditRet(m)){view={v:'fiche',id:view.id};render();return}
+ if(!form||form._r!==m.id)form={_r:m.id,ed:JSON.parse(JSON.stringify(m.ed||{})),rq:m.rq||'',lieu:m.lieu,pics:[]};
+ a.innerHTML=`<h2>Modifier mon retour · ${esc(m.nom)}</h2><p class="prev">Possible tant que personne n'a repris le matériel.</p>
+ <div class="card"><label for="lieu">Lieu où j'ai déposé le matériel</label><select id="lieu">${S.lieux.map(l=>`<option value="${esc(l.n)}" ${l.n===form.lieu?'selected':''}>${esc(l.n)}</option>`).join('')}</select></div>
+ <div class="card"><b>État des lieux de retour</b>${m.qs.map(x=>{const e=form.ed[x.id]||{v:'ok',r:''};return `<div class="qbox"><div class="chk" style="border:0;padding:0"><span>${esc(x.q)}</span><div class="seg" data-p="${esc(x.id)}"><button type="button" data-v="ok" class="${e.v==='ok'?'on':''}">Bon</button><button type="button" data-v="pb" class="${e.v==='pb'?'on':''}">Problème</button></div></div>
+  <input class="rmk" style="margin-top:8px" data-r="${esc(x.id)}" value="${esc(e.r)}" placeholder="Commentaire (facultatif)" aria-label="Commentaire : ${esc(x.q)}"></div>`}).join('')}
+ <label for="rq">Remarque générale</label><textarea id="rq" rows="2">${esc(form.rq)}</textarea>
+ <label>Ajouter des photos</label><label class="cam wide"><input type="file" id="ph" accept="image/*" multiple><span>Ajouter des photos</span></label><div id="th" class="thumbs"></div></div>
+ <button class="btn" id="ok">Enregistrer les modifications</button><button class="btn sec" id="cancel">Annuler</button>`;
+ a.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{(form.ed[g.dataset.p]=form.ed[g.dataset.p]||{v:'ok',r:''}).v=b.dataset.v;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}));
+ a.querySelectorAll('[data-r]').forEach(i=>i.oninput=()=>{(form.ed[i.dataset.r]=form.ed[i.dataset.r]||{v:'ok',r:''}).r=i.value});
+ $('#rq').oninput=()=>{form.rq=$('#rq').value};$('#lieu').onchange=()=>{form.lieu=$('#lieu').value};
+ const drawTh=()=>{$('#th').innerHTML='';form.pics.forEach((f,k)=>{const d=document.createElement('div');d.className='th';const im=document.createElement('img');im.src=f.u;im.alt='Photo '+(k+1);const b=document.createElement('button');b.className='x';b.textContent='✕';b.setAttribute('aria-label','Retirer la photo '+(k+1));b.onclick=()=>{form.pics.splice(k,1);drawTh()};d.append(im,b);$('#th').append(d)})};
+ $('#ph').onchange=()=>{form.pics=[...form.pics,...[...$('#ph').files].map(f=>({u:URL.createObjectURL(f),f}))];$('#ph').value='';drawTh()};drawTh();
+ $('#cancel').onclick=()=>{form={};view={v:'fiche',id:m.id};render()};
+ $('#ok').onclick=()=>{const mm=M(m.id);if(!canEditRet(mm)){toast('Quelqu\'un a repris le matériel entre-temps');view={v:'fiche',id:m.id};render();return}
+  mm.ed=JSON.parse(JSON.stringify(form.ed));mm.rq=($('#rq').value||'').trim();mm.lieu=$('#lieu').value;
+  const nf=form.pics.map(x=>x.f).filter(Boolean);if(nf.length){const old=mm.ph&&mm.ph.u===S.me&&!mm.ph.dep?(mm.ph.p||[]):[];mm.ph={d:TODAY,u:S.me,dep:false,p:[...old,...queueFiles(nf,'edl/'+mm.id)]}}
+  mm.modif=TODAY;form={};save();view={v:'fiche',id:mm.id};render();toast('Retour modifié')}}
+
 /* ---------- admin : import Excel, e-mails des admins, sauvegarde ---------- */
 let imp=null;
 function prodAdminHTML(){const ad=[...S.users].sort((a,b)=>(b.role?1:0)-(a.role?1:0)||a.n.localeCompare(b.n));
@@ -725,7 +747,7 @@ function meditHTML(){const f=form,acts=S.acts.filter(canAct);if(f.lieu==null)f.l
  <label for="mlieu">Emplacement actuel</label><select id="mlieu">${S.lieux.map(l=>`<option value="${esc(l.n)}" ${l.n===f.lieu?'selected':''}>${esc(l.n)}${l.hangar?' (hangar CUMA)':''}</option>`).join('')}<option value="+" ${f.lieu==='+'?'selected':''}>Autre emplacement…</option></select>
  <div id="mlw" ${f.lieu==='+'?'':'hidden'}><input id="mln" value="${esc(f.lnN||'')}" placeholder="Nom (ex. Ferme Dupont)" aria-label="Nom du nouvel emplacement" style="margin-top:8px"><div class="row" style="margin-top:8px"><input id="mlc" value="${esc(f.lnC||'')}" placeholder="Lien Google Maps ou « lat, lon »" aria-label="Coordonnées du nouvel emplacement"><button class="mini" id="mlhere" type="button">📍 Ici</button></div></div>
  <p class="hint">Par défaut le hangar de la CUMA. Corrigez ici si la machine n'est pas là où l'appli l'indique.</p>
- <div class="row"><div><label for="mt">Tarif (€/${esc(UNIT[unitOf(f)])})</label><input id="mt" type="number" step="0.1" inputmode="decimal" value="${f.tarif}"></div><div ${f.compteur?'hidden':''} id="lw"><label for="ml">Largeur (m)</label><input id="ml" type="number" step="0.1" inputmode="decimal" value="${f.largeur||''}"></div></div>
+ <div class="row"><div><label for="mt">Tarif (€/${esc(UNIT[unitOf(f)])})</label><input id="mt" type="number" step="0.1" inputmode="decimal" value="${f.tarif}"></div><div ${f.compteur?'':'hidden'} id="cw"><label for="mcpt">Compteur actuel (${esc(f.compteur||'h')})</label><input id="mcpt" type="number" step="0.1" min="0" inputmode="decimal" value="${f.cpt??0}" ${f.id&&M(f.id)&&M(f.id).etat==='pris'?'disabled title="Machine en cours d\'utilisation"':''}></div><div ${f.compteur?'hidden':''} id="lw"><label for="ml">Largeur (m)</label><input id="ml" type="number" step="0.1" inputmode="decimal" value="${f.largeur||''}"></div></div>
  <div id="vw" ${f.compteur?'hidden':''}><label>Vitesse de travail retenue (km/h)</label><div class="row"><input id="v1" type="number" step="0.5" inputmode="decimal" value="${f.vmin}" aria-label="Vitesse minimum"><input id="v2" type="number" step="0.5" inputmode="decimal" value="${f.vmax}" aria-label="Vitesse maximum"></div><p class="hint">En dessous : arrêt ou manœuvre. Au-dessus : route. Par défaut 5 à 15 km/h.</p></div></div>
  <div class="card"><b>Fiche d'état des lieux</b><p class="hint">Chaque question se répond par Bon ou Problème, avec un commentaire libre. Les photos s'ajoutent en fin de formulaire.</p>
  <div id="qs">${f.qs.map((x,i)=>`<div class="qrow"><input value="${esc(x.q)}" data-q="${i}" aria-label="Question ${i+1}"><button class="mini" data-up="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button class="mini" data-qd="${i}" aria-label="Supprimer">✕</button></div>`).join('')}</div>
@@ -736,7 +758,7 @@ function meditHTML(){const f=form,acts=S.acts.filter(canAct);if(f.lieu==null)f.l
  <button class="btn sec" id="padd2">Ajouter un entretien programmé</button></div>
  <button class="btn" id="ok">Enregistrer</button>${f.id&&isGen()?'<button class="btn sec" id="del">Supprimer la machine</button>':''}<button class="btn sec" id="cancel">Annuler</button>`}
 function bindMedit(){
- const f=form,sync=()=>{f.nom=$('#mn').value;f.lieu=$('#mlieu').value;f.lnN=$('#mln').value;f.lnC=$('#mlc').value;f.act=$('#ma').value;f.compteur=$('#mc').value;f.tarif=parseFloat($('#mt').value)||0;f.largeur=parseFloat($('#ml').value)||0;f.vmin=parseFloat($('#v1').value);f.vmax=parseFloat($('#v2').value);document.querySelectorAll('[data-q]').forEach(i=>f.qs[i.dataset.q].q=i.value);f.plan=f.plan||[];document.querySelectorAll('[data-pt]').forEach(i=>{const p=f.plan[i.dataset.pt];p.t=i.value;p.every=parseInt($(`[data-pe="${i.dataset.pt}"]`).value)||p.every;p.u=$(`[data-pu="${i.dataset.pt}"]`).value})};
+ const f=form,sync=()=>{f.nom=$('#mn').value;if($('#mcpt')){const c=parseFloat($('#mcpt').value);f.cpt=isNaN(c)?0:c}f.lieu=$('#mlieu').value;f.lnN=$('#mln').value;f.lnC=$('#mlc').value;f.act=$('#ma').value;f.compteur=$('#mc').value;f.tarif=parseFloat($('#mt').value)||0;f.largeur=parseFloat($('#ml').value)||0;f.vmin=parseFloat($('#v1').value);f.vmax=parseFloat($('#v2').value);document.querySelectorAll('[data-q]').forEach(i=>f.qs[i.dataset.q].q=i.value);f.plan=f.plan||[];document.querySelectorAll('[data-pt]').forEach(i=>{const p=f.plan[i.dataset.pt];p.t=i.value;p.every=parseInt($(`[data-pe="${i.dataset.pt}"]`).value)||p.every;p.u=$(`[data-pu="${i.dataset.pt}"]`).value})};
  document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{sync();f.plan.splice(b.dataset.pd,1);render()});
  $('#padd2').onclick=()=>{sync();f.plan.push({id:'p'+(nid()),t:'',every:f.compteur?250:365,u:f.compteur?'cpt':'j'});render();const l=document.querySelectorAll('[data-pt]');l[l.length-1].focus()};
  $('#mc').onchange=()=>{sync();render()};
@@ -753,8 +775,8 @@ function bindMedit(){
   let li=f.lieu;if(li==='+'){const n=(f.lnN||'').trim(),c=coordsOf(f.lnC||'');if(!n){toast('Donnez un nom au nouvel emplacement');return}if(!c){toast('Coordonnées introuvables : touchez « 📍 Ici » ou collez un lien Google Maps');return}
    const ex=S.lieux.find(l=>l.n.toLowerCase()===n.toLowerCase());if(ex)li=ex.n;else{S.lieux.push({n,lat:c.lat,lon:c.lon,hangar:false});li=n}}if(!li)li=(hangar()||{}).n||'';
   f.qs=f.qs.filter(x=>x.q.trim());f.plan=(f.plan||[]).filter(p=>p.t.trim()).map(p=>({...p,t:p.t.trim(),u:f.compteur?p.u:'j'}));
-  if(f.id){const m=M(f.id);Object.assign(m,{lieu:li||m.lieu,nom:f.nom.trim(),act:f.act,compteur:f.compteur,tarif:f.tarif,largeur:f.compteur?0:f.largeur,vmin:f.vmin,vmax:f.vmax,qs:f.qs,plan:f.plan});f.qs.forEach(x=>{if(!m.ed[x.id])m.ed[x.id]={v:'ok',r:''}})}
-  else S.machines.push({id:'m'+(nid()),nom:f.nom.trim(),act:f.act,compteur:f.compteur,largeur:f.compteur?0:f.largeur,vmin:f.vmin||5,vmax:f.vmax||15,tarif:f.tarif,etat:'libre',lieu:li,dernier:'—',cpt:0,qs:f.qs,plan:f.plan,ed:ED(f.qs),rq:'',resa:[]});
+  if(f.id){const m=M(f.id);if(m.compteur===f.compteur&&f.compteur&&m.etat!=='pris'&&f.cpt!=null&&f.cpt>=0)m.cpt=f.cpt;Object.assign(m,{lieu:li||m.lieu,nom:f.nom.trim(),act:f.act,compteur:f.compteur,tarif:f.tarif,largeur:f.compteur?0:f.largeur,vmin:f.vmin,vmax:f.vmax,qs:f.qs,plan:f.plan});f.qs.forEach(x=>{if(!m.ed[x.id])m.ed[x.id]={v:'ok',r:''}})}
+  else S.machines.push({id:'m'+(nid()),nom:f.nom.trim(),act:f.act,compteur:f.compteur,largeur:f.compteur?0:f.largeur,vmin:f.vmin||5,vmax:f.vmax||15,tarif:f.tarif,etat:'libre',lieu:li,dernier:'—',cpt:f.compteur?(f.cpt||0):0,qs:f.qs,plan:f.plan,ed:ED(f.qs),rq:'',resa:[]});
   save();view={v:'list',tab:'admin',sub:'mat'};render();toast('Machine enregistrée')};
 }
 
@@ -796,6 +818,7 @@ function render(){
   $('#ok').onclick=()=>{const n=$('#jn').value.trim(),acts=[...document.querySelectorAll('.ja:checked')].map(c=>c.value);let soc=$('#js').value;if(soc==='+')soc=$('#jsn').value.trim();
    if(!n||!soc){toast('Indiquez votre nom et votre société');return}if(!acts.length){toast('Choisissez au moins une activité');return}if(!$('#jc').value.trim()&&!(session&&session.user.email)){toast('Indiquez votre téléphone portable');return}if(S.users.some(u=>u.n===n)){toast('Ce nom existe déjà');return}
    S.users.push({n,tel:$('#jc').value.trim(),email:session&&session.user.email||'',socs:[soc],role:'',acts:[],attente:true});S.me=n;acts.forEach(x=>S.demandes.push({id:nid(),n,soc,act:x,le:TODAY}));save();view={v:'list'};render();notify({admins:acts,title:'Nouvelle demande d\'inscription',body:n+' ('+soc+') : '+acts.join(', ')});toast('Demande envoyée aux administrateurs')};return}
+ if(view.v==='medr'){retEdit(a);return}
  if(view.v==='medit'){a.innerHTML=meditHTML();bindMedit();return}
  if(view.v==='list'){
   const tab=view.tab==='admin'&&!isAdmin()?'mat':view.tab||'mat';let body='';
@@ -832,7 +855,7 @@ function render(){
   ${m.panne?`<p class="warn"><b>En panne</b> depuis le ${jour(m.panne.d)} (${esc(m.panne.u)}) : ${esc(m.panne.t)}</p>`:''}
   ${aFaire(m).filter(x=>x.st==='late').map(x=>`<p class="warn"><b>Entretien à faire :</b> ${esc(x.p.t)} · ${x.txt}</p>`).join('')}
   <div class="card"><b>Planning prévisionnel</b>${planRows(m)}${dejaResa||!isMem(m.act)?'':`<button class="btn sec" id="resa">Réserver</button>`}</div>
-  ${!isMem(m.act)?(enAttente(m.act)?`<p class="warn">Votre demande d'inscription à l'activité ${esc(m.act)} attend la validation de son administrateur.</p>`:`<p class="warn">Pour réserver ou prendre ce matériel, il faut être inscrit à l'activité ${esc(m.act)}.</p><button class="btn" id="ask">Demander l'inscription à ${esc(m.act)}</button>`):m.etat==='libre'?(bloque?`<p class="warn">La demande de ${esc(f.u)} est antérieure à la vôtre et peut commencer aujourd'hui. Vous pouvez quand même prendre le matériel : l'appli vous demandera de le confirmer.</p>`:'')+`<button class="btn" id="take">Je prends ce matériel</button>`:mine?`<button class="btn" id="back">Je rends ce matériel</button>`:`<p class="hint">Actuellement chez ${esc(m.pris)}.</p>`}
+  ${!isMem(m.act)?(enAttente(m.act)?`<p class="warn">Votre demande d'inscription à l'activité ${esc(m.act)} attend la validation de son administrateur.</p>`:`<p class="warn">Pour réserver ou prendre ce matériel, il faut être inscrit à l'activité ${esc(m.act)}.</p><button class="btn" id="ask">Demander l'inscription à ${esc(m.act)}</button>`):m.etat==='libre'?(bloque?`<p class="warn">La demande de ${esc(f.u)} est antérieure à la vôtre et peut commencer aujourd'hui. Vous pouvez quand même prendre le matériel : l'appli vous demandera de le confirmer.</p>`:'')+`<button class="btn" id="take">Je prends ce matériel</button>`+(canEditRet(m)?`<button class="btn sec" id="medr">Modifier mon retour (lieu, état des lieux)</button>`:''):mine?`<button class="btn" id="back">Je rends ce matériel</button>`:`<p class="hint">Actuellement chez ${esc(m.pris)}.</p>`}
   ${isMem(m.act)?'<button class="btn sec" id="rep">Déclarer une panne ou une réparation</button>':''}
   <div class="card" style="margin-top:12px"><b>Historique</b>${hist.map(h=>`<div class="hist">${esc(parse(h.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))} · ${esc(h.u)} · ${fr(h.q,dec(h.un))} ${esc(h.un)}</div>`).join('')||'<p class="hint">Pas encore d\'utilisation.</p>'}<button class="btn sec" id="carnet">Carnet d'entretien${aFaire(m).length?` <span class="cnt">${aFaire(m).length}</span>`:''}</button></div>
   <button class="btn sec" id="ret">Retour</button>`;
@@ -842,6 +865,7 @@ function render(){
   $('#rep')&&($('#rep').onclick=()=>{form={desc:'',pieces:[{f:'',mt:'',nbl:'',par:'cuma',bl:[]}],h:'',panne:!!m.panne,fini:false};view={v:'rep',id:m.id};render()});
   $('#resa')&&($('#resa').onclick=()=>{form={mode:'asap',souh:add(TODAY,7),j:1};view={v:'resa',id:m.id};render()});
   const edCopy=()=>JSON.parse(JSON.stringify(m.ed));
+  $('#medr')&&($('#medr').onclick=()=>{form={};view={v:'medr',id:m.id};render();scrollTo(0,0)});
   $('#take')&&($('#take').onclick=()=>{form={ed:edCopy(),photos:{},rq:m.rq,cpt:m.cpt,lieu:m.lieu};view={v:'dep',id:m.id};render()});
   $('#back')&&($('#back').onclick=()=>{form={ed:edCopy(),photos:{},rq:'',cpt:m.cpt,lieu:m.lieu,width:m.largeur,parc:false};if(!m.compteur){const real=G&&G.m===m.id;form.real=true;if(real&&G.pts.length>=2){gPause();form.track=G.pts.slice();form.base=G.start;form.lat0=G.lat0;form.lon0=G.lon0;const ff=form;loadRpg(ff,m).then(()=>{if(form===ff&&ff.rpg&&$('#ra'))$('#ra').dispatchEvent(new Event('input'))});if(form.track[0].t>0)form.track.unshift({...form.track[0],t:0})}else{if(real)gPause();form.noTrk=true;form.track=[{x:0,y:0,t:0},{x:0,y:0,t:60}];form.base=Date.now()}form.a=0;form.b=form.track.at(-1).t}view={v:'fin',id:m.id};render()});
   return}
@@ -934,7 +958,7 @@ function render(){
  if(dep&&mySocs.length>1)qHTML+=`<div class="card"><label for="soc">Pour quelle société utilisez-vous ce matériel ?</label><select id="soc"><option value="">Choisir la société</option>${mySocs.map(x=>`<option ${x===CUR_SOC()?'selected':''}>${esc(x)}</option>`).join('')}</select><p class="hint">Vous êtes dans plusieurs sociétés : l'utilisation sera facturée à celle-ci.</p></div>`;
  if(!dep&&m.prisSoc&&mySocs.length>1)qHTML+=`<p class="prev">Utilisation pour <b>${esc(m.prisSoc)}</b>.</p>`;
  if(dep)qHTML+=`<div class="card"><label for="jr">Retour prévu dans combien de jours ?</label><input id="jr" type="number" min="1" max="30" value="${myR?myR.j:1}" inputmode="numeric"><p class="hint">Sert au planning des suivants${myR?' (repris de votre réservation)':''}.</p></div>`;
- if(m.compteur)qHTML+=`<div class="card"><label for="cpt">Compteur ${dep?'au départ':'au retour'} (${esc(m.compteur)})</label><input id="cpt" type="number" step="0.1" inputmode="decimal" value="${form.cpt}"><p class="hint">Dernier relevé : ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}${dep?' (proposé par défaut)':''}.</p></div>`;
+ if(m.compteur)qHTML+=`<div class="card"><label for="cpt">Compteur ${dep?'au départ':'au retour'} (${esc(m.compteur)})</label><input id="cpt" type="number" step="0.1" inputmode="decimal" value="${form.cpt}"><p class="hint">${dep?'Compteur laissé par le précédent':'Compteur à votre départ'} : <b>${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}</b>${dep?' (proposé par défaut, corrigez s\'il ne correspond pas)':' : l\'utilisation facturée est la différence.'}</p></div>`;
  else if(dep)qHTML+=`<div class="card"><b>Pas de compteur sur cet outil</b><p class="hint">Gardez l'appli ouverte, écran allumé, téléphone sur son support en cabine : le trajet GPS est enregistré jusqu'au retour, seulement pour calculer la surface, et supprimé 2 mois après. Vous pourrez ensuite choisir le début et la fin réels du travail.</p><p class="hint">Le téléphone va demander l'autorisation d'utiliser votre position : répondez « Autoriser ».</p></div>`;
  else{const end=form.track.at(-1).t;
   qHTML+=`<div class="card"><b>Surface travaillée</b><div class="big" id="ha"></div><p class="hint" id="src"></p>
