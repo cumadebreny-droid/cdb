@@ -273,6 +273,46 @@ function prodGate(a){
   <button class="btn" id="join">${S.open?'M\'inscrire':'Demander l\'inscription'}</button><button class="btn sec" id="rl">Actualiser</button><button class="btn sec" id="out">Se déconnecter</button>`;
  $('#join')&&($('#join').onclick=()=>{if(S.open){lg.j={acts:[],adm:[]};lg.step='j2'}else view={v:'join'};render()});$('#rl').onclick=()=>{loaded=false;render();load()};$('#out').onclick=signOut}
 
+/* ---------- fiche incomplète : société + activités (1re ouverture d'un admin créé sans société) ---------- */
+function prodFiche(a){const me=meU(),j=lg.f||(lg.f={acts:[],soc:S.socs[0]||'+'});
+ a.innerHTML=`<h2>Complétez votre fiche</h2><div class="card"><p>Bonjour ${esc(me.n)}, indiquez votre société et les activités dont vous faites partie.</p>
+  <label for="fs">Société (exploitation)</label><select id="fs">${S.socs.map(x=>`<option ${x===j.soc?'selected':''}>${esc(x)}</option>`).join('')}<option value="+" ${j.soc==='+'?'selected':''}>Autre société…</option></select>
+  <input id="fsn" placeholder="Nom de la société (ex. GAEC des Prés)" ${j.soc==='+'?'':'hidden'} style="margin-top:8px" aria-label="Nom de la société" value="${esc(j.socN||'')}"></div>
+  <div class="card"><b>Mes activités</b><p class="hint">Cochez les activités pour lesquelles vous utilisez le matériel.</p>
+  ${S.acts.map(x=>`<label class="tick"><input type="checkbox" class="fa" value="${esc(x)}" ${j.acts.includes(x)?'checked':''}>${esc(x)}</label>`).join('')}
+  ${me.role==='general'?`<p class="hint">Vous êtes administrateur général : vous gérez déjà toutes les activités. Les activités se modifient ensuite dans Admin › Adhérents.</p>`:''}</div>
+  <button class="btn" id="fok">Enregistrer</button><button class="btn sec" id="fno">Plus tard</button>`;
+ const sync=()=>{j.soc=$('#fs').value;j.socN=$('#fsn').value;j.acts=[...a.querySelectorAll('.fa:checked')].map(c=>c.value)};
+ $('#fs').onchange=()=>{$('#fsn').hidden=$('#fs').value!=='+'};
+ $('#fno').onclick=()=>{sync();lg.noFiche=true;render()};
+ $('#fok').onclick=()=>{sync();const soc=(j.soc==='+'?(j.socN||''):j.soc).trim();if(!soc){toast('Indiquez le nom de votre société');return}
+  const m=meU();if(!m.n){toast('Réessayez dans un instant');return}if(!S.socs.includes(soc))S.socs.push(soc);if(!m.socs.includes(soc))m.socs.push(soc);S.ins[K(soc,m.n)]=[...new Set([...(S.ins[K(soc,m.n)]||[]),...j.acts])];
+  lg.f=null;save();render();toast('Fiche enregistrée')}}
+
+/* ---------- renommer une activité partout ---------- */
+function renameAct(old,nv){nv=(nv||'').trim();if(!nv||nv===old)return false;if(S.acts.some(a=>a!==old&&a.toLowerCase()===nv.toLowerCase())){toast('Cette activité existe déjà');return false}
+ S.acts=S.acts.map(a=>a===old?nv:a);
+ ['machines','usages','reps','demandes','ents'].forEach(c=>(S[c]||[]).forEach(o=>{if(o&&o.act===old)o.act=nv}));
+ S.users.forEach(u=>{if(u.acts)u.acts=u.acts.map(a=>a===old?nv:a)});
+ Object.keys(S.ins).forEach(k=>{S.ins[k]=(S.ins[k]||[]).map(a=>a===old?nv:a)});
+ if(view.act===old)view.act=nv;save();toast('Activité renommée : '+nv);return true}
+
+/* ---------- vraie carte (Leaflet + fonds IGN, chargés à la demande) ---------- */
+let LFp=null;const loadLF=()=>LFp||(LFp=new Promise((ok,ko)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='leaflet.css';document.head.appendChild(c);
+ const s=document.createElement('script');s.src='leaflet.js';s.onload=ok;s.onerror=()=>{LFp=null;ko()};document.head.appendChild(s)}));
+function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;const h=hangar()||{lat:LAT0,lon:LON0};
+ const map=L.map(el).setView([h.lat,h.lon],13);
+ const ign=(ly,fmt)=>L.tileLayer(`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${ly}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=${fmt}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`,{maxZoom:19,attribution:'© IGN Géoplateforme'});
+ const plan=ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','image/png'),photo=ign('ORTHOIMAGERY.ORTHOPHOTOS','image/jpeg');
+ plan.addTo(map);L.control.layers({'Plan':plan,'Photo aérienne':photo}).addTo(map);
+ const pts=[];S.lieux.forEach(l=>{if(l.lat==null||l.lon==null)return;const here=S.machines.filter(m=>m.lieu===l.n),col=here.some(m=>m.etat==='pris')?'#d08a00':here.length?'#2e7d32':'#8a8a8a';
+  L.circleMarker([l.lat,l.lon],{radius:here.length?11:6,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map)
+   .bindTooltip(esc(l.n)+(here.length?' ('+here.length+')':''),{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8]})
+   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · utilisée par '+esc(m.pris||''):'')).join('<br>'):'Aucune machine ici'}`);
+  if(here.length||l.hangar)pts.push([l.lat,l.lon])});
+ if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:15});setTimeout(()=>map.invalidateSize(),50)})
+ .catch(()=>{el.innerHTML='<p class="hint" style="padding:12px">Carte indisponible sans réseau.</p>'})}
+
 /* ---------- admin : import Excel, e-mails des admins, sauvegarde ---------- */
 let imp=null;
 function prodAdminHTML(){const ad=[...S.users].sort((a,b)=>(b.role?1:0)-(a.role?1:0)||a.n.localeCompare(b.n));
@@ -577,7 +617,7 @@ function adminHTML(){
  <div class="row" style="margin-top:8px"><input data-lc="${i}" value="${fmtC(l)}" inputmode="decimal" aria-label="Coordonnées de ${esc(l.n)}"><button class="mini" data-lgps="${i}">📍 Ici</button></div>${l.hangar?'':`<button class="mini" style="margin-top:8px" data-lh="${i}">Définir comme hangar</button>`}</div>`).join('')}
  <label for="ln">Ajouter un lieu</label><input id="ln" placeholder="Nom (ex. Hangar de la mairie)"><div class="row" style="margin-top:8px"><input id="lc" placeholder="Latitude, longitude ou lien Google Maps" aria-label="Coordonnées du nouveau lieu"><button class="mini" id="lgps">📍 Ici</button></div><button class="mini big2" style="margin-top:8px" id="addl">Ajouter</button>
  <p class="hint">« 📍 Ici » prend la position du téléphone : le plus simple est de le faire debout dans le hangar. Sinon, collez les coordonnées copiées dans Google Maps (appui long sur le point).</p></div></div>`;
- if(isGen())h+=`<div class="asec" data-sec="mat"><div class="card"><b>Activités</b><p class="hint">Chaque machine appartient à une activité. Un admin d'activité gère les machines de ses activités.</p>${S.acts.map((a,i)=>`<div class="chk"><span>${esc(a)} <span class="sub">· ${S.machines.filter(m=>m.act===a).length} machine(s)</span></span><button class="mini" data-ract="${i}">Retirer</button></div>`).join('')}
+ if(isGen())h+=`<div class="asec" data-sec="mat"><div class="card"><b>Activités</b><p class="hint">Chaque machine appartient à une activité. Un admin d'activité gère les machines de ses activités.</p>${S.acts.map((a,i)=>`<div class="chk"><span>${esc(a)} <span class="sub">· ${S.machines.filter(m=>m.act===a).length} machine(s)</span></span>${view.ren===i?`<input id="ran" value="${esc(a)}" aria-label="Nouveau nom de l'activité" style="flex:1;margin:0 6px"><button class="mini big2" id="raok">OK</button>`:`<button class="mini" data-nact="${i}">Renommer</button>`}<button class="mini" data-ract="${i}">Retirer</button></div>`).join('')}
  <div class="row" style="margin-top:10px"><input id="na" placeholder="Nouvelle activité" aria-label="Nouvelle activité"><button class="mini big2" id="adda">Ajouter</button></div></div></div>`;
  h+=`<div class="asec" data-sec="adh"><div class="card"><b>Adhérents et activités</b><p class="hint">Cochez les activités de chaque adhérent${isGen()?'':' (seulement les vôtres)'}. Un adhérent dans deux sociétés apparaît deux fois.</p>
  <div class="scroll"><table class="grid"><thead><tr><th>Adhérent</th>${VA.map(x=>`<th class="c">${esc(x)}</th>`).join('')}</tr></thead><tbody>${S.socs.map(x=>`<tr class="grp"><td colspan="${VA.length+1}">${esc(x)}</td></tr>`+(S.users.filter(u=>u.socs.includes(x)).map(u=>`<tr><td class="nm">${esc(u.n)}${isGen()?`<button class="x" data-rmu="${esc(u.n)}|${esc(x)}" aria-label="Retirer ${esc(u.n)} de ${esc(x)}">✕</button>`:''}</td>${VA.map(y=>`<td class="c"><input type="checkbox" data-ia="${esc(x)}|${esc(u.n)}" value="${esc(y)}" ${has(x,u.n,y)?'checked':''} aria-label="${esc(u.n)}, ${esc(x)} : ${esc(y)}"></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${VA.length+1}" class="sub">Aucun adhérent</td></tr>`)).join('')}</tbody></table></div>
@@ -624,6 +664,9 @@ function bindAdmin(a){
  bindProd(a);
  $('#smson').onchange=()=>{S.smsOn=$('#smson').checked;save();toast(S.smsOn?'SMS activés':'Notifications seulement')};
  a.querySelectorAll('[data-ract]').forEach(b=>b.onclick=()=>{const n=S.acts[b.dataset.ract];if(S.machines.some(m=>m.act===n)){toast('Des machines utilisent encore cette activité');return}S.acts.splice(b.dataset.ract,1);S.users.forEach(u=>u.acts=u.acts.filter(x=>x!==n));save();render()});
+ a.querySelectorAll('[data-nact]').forEach(b=>b.onclick=()=>{view={...view,ren:+b.dataset.nact};render();setTimeout(()=>{const x=$('#ran');if(x){x.focus();x.select()}},30)});
+ $('#raok')&&($('#raok').onclick=()=>{const old=S.acts[view.ren];if(old!=null&&renameAct(old,$('#ran').value)||$('#ran').value.trim()===old){view={...view,ren:null};render()}});
+ $('#ran')&&($('#ran').onkeydown=e=>{if(e.key==='Enter')$('#raok').click()});
  $('#adda').onclick=()=>{const n=$('#na').value.trim();if(!n||S.acts.includes(n))return;S.acts.push(n);save();render();toast('Activité ajoutée')};
  $('#adds').onclick=()=>{const n=$('#ns').value.trim();if(!n||S.socs.includes(n))return;S.socs.push(n);save();render();toast('Société ajoutée')};
  a.querySelectorAll('[data-rsoc]').forEach(b=>b.onclick=()=>{const n=S.socs[b.dataset.rsoc];if(S.users.some(u=>u.socs.includes(n))){toast('Retirez d\'abord ses adhérents');return}S.socs.splice(b.dataset.rsoc,1);save();render()});
@@ -633,10 +676,13 @@ function bindAdmin(a){
  a.querySelectorAll('[data-ua]').forEach(c=>c.onchange=()=>{const u=S.users[c.dataset.ua];u.acts=c.checked?[...u.acts,c.value]:u.acts.filter(x=>x!==c.value);save()});
  $('#adda2').onclick=()=>{const u=S.users.find(v=>v.n===$('#na2').value);if(!u)return;u.role='act';save();render();toast(u.n+' est admin d\'activité : cochez ses activités')};
 }
-function meditHTML(){const f=form,acts=S.acts.filter(canAct);
+function meditHTML(){const f=form,acts=S.acts.filter(canAct);if(f.lieu==null)f.lieu=f.id&&M(f.id)?M(f.id).lieu:(hangar()||{}).n||'';
  return `<h2>${f.id?'Modifier la machine':'Nouvelle machine'}</h2><div class="card"><label for="mn">Nom</label><input id="mn" value="${esc(f.nom)}" placeholder="ex. Faucheuse 3,2 m">
  <div class="row"><div><label for="ma">Activité</label><select id="ma">${acts.map(a=>`<option ${a===f.act?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
  <div><label for="mc">Comptage</label><select id="mc"><option value="h" ${f.compteur==='h'?'selected':''}>Heures</option><option value="voyages" ${f.compteur==='voyages'?'selected':''}>Voyages</option><option value="unités" ${f.compteur==='unités'?'selected':''}>Unités (compteur relevé)</option><option value="" ${!f.compteur?'selected':''}>Surface GPS</option></select></div></div>
+ <label for="mlieu">Emplacement actuel</label><select id="mlieu">${S.lieux.map(l=>`<option value="${esc(l.n)}" ${l.n===f.lieu?'selected':''}>${esc(l.n)}${l.hangar?' (hangar CUMA)':''}</option>`).join('')}<option value="+" ${f.lieu==='+'?'selected':''}>Autre emplacement…</option></select>
+ <div id="mlw" ${f.lieu==='+'?'':'hidden'}><input id="mln" value="${esc(f.lnN||'')}" placeholder="Nom (ex. Ferme Dupont)" aria-label="Nom du nouvel emplacement" style="margin-top:8px"><div class="row" style="margin-top:8px"><input id="mlc" value="${esc(f.lnC||'')}" placeholder="Lien Google Maps ou « lat, lon »" aria-label="Coordonnées du nouvel emplacement"><button class="mini" id="mlhere" type="button">📍 Ici</button></div></div>
+ <p class="hint">Par défaut le hangar de la CUMA. Corrigez ici si la machine n'est pas là où l'appli l'indique.</p>
  <div class="row"><div><label for="mt">Tarif (€/${esc(UNIT[unitOf(f)])})</label><input id="mt" type="number" step="0.1" inputmode="decimal" value="${f.tarif}"></div><div ${f.compteur?'hidden':''} id="lw"><label for="ml">Largeur (m)</label><input id="ml" type="number" step="0.1" inputmode="decimal" value="${f.largeur||''}"></div></div>
  <div id="vw" ${f.compteur?'hidden':''}><label>Vitesse de travail retenue (km/h)</label><div class="row"><input id="v1" type="number" step="0.5" inputmode="decimal" value="${f.vmin}" aria-label="Vitesse minimum"><input id="v2" type="number" step="0.5" inputmode="decimal" value="${f.vmax}" aria-label="Vitesse maximum"></div><p class="hint">En dessous : arrêt ou manœuvre. Au-dessus : route. Par défaut 5 à 15 km/h.</p></div></div>
  <div class="card"><b>Fiche d'état des lieux</b><p class="hint">Chaque question se répond par Bon ou Problème, avec un commentaire libre. Les photos s'ajoutent en fin de formulaire.</p>
@@ -648,7 +694,7 @@ function meditHTML(){const f=form,acts=S.acts.filter(canAct);
  <button class="btn sec" id="padd2">Ajouter un entretien programmé</button></div>
  <button class="btn" id="ok">Enregistrer</button>${f.id&&isGen()?'<button class="btn sec" id="del">Supprimer la machine</button>':''}<button class="btn sec" id="cancel">Annuler</button>`}
 function bindMedit(){
- const f=form,sync=()=>{f.nom=$('#mn').value;f.act=$('#ma').value;f.compteur=$('#mc').value;f.tarif=parseFloat($('#mt').value)||0;f.largeur=parseFloat($('#ml').value)||0;f.vmin=parseFloat($('#v1').value);f.vmax=parseFloat($('#v2').value);document.querySelectorAll('[data-q]').forEach(i=>f.qs[i.dataset.q].q=i.value);f.plan=f.plan||[];document.querySelectorAll('[data-pt]').forEach(i=>{const p=f.plan[i.dataset.pt];p.t=i.value;p.every=parseInt($(`[data-pe="${i.dataset.pt}"]`).value)||p.every;p.u=$(`[data-pu="${i.dataset.pt}"]`).value})};
+ const f=form,sync=()=>{f.nom=$('#mn').value;f.lieu=$('#mlieu').value;f.lnN=$('#mln').value;f.lnC=$('#mlc').value;f.act=$('#ma').value;f.compteur=$('#mc').value;f.tarif=parseFloat($('#mt').value)||0;f.largeur=parseFloat($('#ml').value)||0;f.vmin=parseFloat($('#v1').value);f.vmax=parseFloat($('#v2').value);document.querySelectorAll('[data-q]').forEach(i=>f.qs[i.dataset.q].q=i.value);f.plan=f.plan||[];document.querySelectorAll('[data-pt]').forEach(i=>{const p=f.plan[i.dataset.pt];p.t=i.value;p.every=parseInt($(`[data-pe="${i.dataset.pt}"]`).value)||p.every;p.u=$(`[data-pu="${i.dataset.pt}"]`).value})};
  document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{sync();f.plan.splice(b.dataset.pd,1);render()});
  $('#padd2').onclick=()=>{sync();f.plan.push({id:'p'+(nid()),t:'',every:f.compteur?250:365,u:f.compteur?'cpt':'j'});render();const l=document.querySelectorAll('[data-pt]');l[l.length-1].focus()};
  $('#mc').onchange=()=>{sync();render()};
@@ -657,19 +703,23 @@ function bindMedit(){
  $('#addq').onclick=()=>{sync();const q=$('#nq').value.trim();if(!q)return;f.qs.push({id:'q'+(nid()),q});render();$('#nq').focus()};
  $('#cp')&&($('#cp').onchange=()=>{sync();const m=M($('#cp').value);if(m){f.qs=m.qs.map(x=>({id:'q'+(nid()),q:x.q}));render();toast('Fiche copiée')}});
  $('#cancel').onclick=()=>{view={v:'list',tab:'admin',sub:'mat'};render()};
+ $('#mlieu').onchange=()=>{$('#mlw').hidden=$('#mlieu').value!=='+'};
+ $('#mlhere').onclick=()=>{if(!navigator.geolocation){toast('Position indisponible');return}toast('Recherche de la position…');navigator.geolocation.getCurrentPosition(p=>{$('#mlc').value=p.coords.latitude.toFixed(5)+', '+p.coords.longitude.toFixed(5)},()=>toast('Position refusée ou indisponible'),{enableHighAccuracy:true,timeout:15000})};
  $('#del')&&($('#del').onclick=()=>{const b=$('#del');if(!b.dataset.c){b.dataset.c=1;b.textContent='Toucher encore pour confirmer la suppression';return}if(M(f.id).etat==='pris'){toast('Machine en cours d\'utilisation');return}S.machines=S.machines.filter(m=>m.id!==f.id);save();view={v:'list',tab:'admin'};render();toast('Machine supprimée')});
  $('#ok').onclick=()=>{sync();if(!f.nom.trim()){toast('Indiquez un nom');return}if(!f.compteur&&!(f.largeur>0)){toast('Indiquez la largeur de travail');return}
   if(!f.compteur&&!(f.vmin>=0&&f.vmax>f.vmin)){toast('Vitesse maximum plus grande que le minimum');return}if(!f.qs.length){toast('Ajoutez au moins une question');return}
+  let li=f.lieu;if(li==='+'){const n=(f.lnN||'').trim(),c=coordsOf(f.lnC||'');if(!n){toast('Donnez un nom au nouvel emplacement');return}if(!c){toast('Coordonnées introuvables : touchez « 📍 Ici » ou collez un lien Google Maps');return}
+   const ex=S.lieux.find(l=>l.n.toLowerCase()===n.toLowerCase());if(ex)li=ex.n;else{S.lieux.push({n,lat:c.lat,lon:c.lon,hangar:false});li=n}}if(!li)li=(hangar()||{}).n||'';
   f.qs=f.qs.filter(x=>x.q.trim());f.plan=(f.plan||[]).filter(p=>p.t.trim()).map(p=>({...p,t:p.t.trim(),u:f.compteur?p.u:'j'}));
-  if(f.id){const m=M(f.id);Object.assign(m,{nom:f.nom.trim(),act:f.act,compteur:f.compteur,tarif:f.tarif,largeur:f.compteur?0:f.largeur,vmin:f.vmin,vmax:f.vmax,qs:f.qs,plan:f.plan});f.qs.forEach(x=>{if(!m.ed[x.id])m.ed[x.id]={v:'ok',r:''}})}
-  else S.machines.push({id:'m'+(nid()),nom:f.nom.trim(),act:f.act,compteur:f.compteur,largeur:f.compteur?0:f.largeur,vmin:f.vmin||5,vmax:f.vmax||15,tarif:f.tarif,etat:'libre',lieu:hangar().n,dernier:'—',cpt:0,qs:f.qs,plan:f.plan,ed:ED(f.qs),rq:'',resa:[]});
+  if(f.id){const m=M(f.id);Object.assign(m,{lieu:li||m.lieu,nom:f.nom.trim(),act:f.act,compteur:f.compteur,tarif:f.tarif,largeur:f.compteur?0:f.largeur,vmin:f.vmin,vmax:f.vmax,qs:f.qs,plan:f.plan});f.qs.forEach(x=>{if(!m.ed[x.id])m.ed[x.id]={v:'ok',r:''}})}
+  else S.machines.push({id:'m'+(nid()),nom:f.nom.trim(),act:f.act,compteur:f.compteur,largeur:f.compteur?0:f.largeur,vmin:f.vmin||5,vmax:f.vmax||15,tarif:f.tarif,etat:'libre',lieu:li,dernier:'—',cpt:0,qs:f.qs,plan:f.plan,ed:ED(f.qs),rq:'',resa:[]});
   save();view={v:'list',tab:'admin',sub:'mat'};render();toast('Machine enregistrée')};
 }
 
 function render(){
  $('#who').textContent=S.me?S.me+' · quitter':session?'Se déconnecter':'Connexion';
  const a=$('#app');
- if((!S.me||meU().attente)&&view.v!=='join'){prodGate(a);return}
+ if((!S.me||meU().attente)&&view.v!=='join'){prodGate(a);return}if((S.cgu||{})[S.me]===CGU_V&&!(meU().socs||[]).length&&!lg.noFiche&&view.v!=='join'){prodFiche(a);return}
  if(S.me&&(S.cgu||{})[S.me]!==CGU_V){
   a.innerHTML=`<h2>Avant de commencer</h2><div class="card"><p>Pour utiliser CDB, l'appli de la Cuma de Breny, merci de lire et d'accepter les conditions d'utilisation et la politique de confidentialité.</p>
   <b>L'essentiel</b><ul class="ess">
@@ -715,7 +765,7 @@ function render(){
     body=(chez.length?`<h3 class="h3s">Chez moi en ce moment</h3>`+chez.map(card).join(''):'')+
     `<h3 class="h3s">Activités</h3><div class="acts-grid">${acts.map(x=>{const ms=S.machines.filter(m=>m.act===x),d=ms.filter(m=>m.etat==='libre').length;return `<button class="act-tile${isMem(x)?'':' off'}" data-act="${esc(x)}"><b>${esc(x)}</b><span class="sub">${ms.length} matériel${ms.length>1?'s':''} · ${d} dispo</span>${isMem(x)?'':'<span class="sub">Non inscrit</span>'}</button>`}).join('')}</div>`+
     (hab.length?`<h3 class="h3s">Mon matériel habituel</h3>`+hab.map(card).join(''):'')}}
-  if(tab==='carte')body=`<div class="card"><div class="fig"><svg id="map"></svg></div><div class="legend"><span><i style="background:var(--ok)"></i>Disponible</span><span><i style="background:var(--work)"></i>En cours d'utilisation</span></div></div>`+S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b><div class="sub">${esc(m.lieu)} · ${m.etat==='libre'?'déposé par '+esc(m.dernier):'utilisé par '+esc(m.pris)}</div></div>`).join('');
+  if(tab==='carte')body=`<div class="card"><div class="fig" style="height:62vh;min-height:320px"><div id="map" style="position:absolute;inset:0"></div></div><div class="legend"><span><i style="background:var(--ok)"></i>Disponible</span><span><i style="background:var(--work)"></i>En cours d'utilisation</span></div></div>`+S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b><div class="sub">${esc(m.lieu)} · ${m.etat==='libre'?'déposé par '+esc(m.dernier):'utilisé par '+esc(m.pris)}</div></div>`).join('');
   if(tab==='plan'){const mes=S.machines.flatMap(m=>planning(m).filter(r=>r.u===S.me).map(r=>({...r,m})));
    body=`<div class="card"><b>Mes réservations</b>${mes.length?mes.map(r=>`<div class="slot me"><span class="rk">${r.rang}</span><span><b>${esc(r.m.nom)}</b><br>${jour(r.deb)} → ${jour(r.fin)} (${r.j} j)</span><button class="mini" data-del="${esc(r.m.id)}:${r.id}">Annuler</button></div>`).join(''):'<p class="hint">Aucune. Ouvrez une machine pour réserver.</p>'}</div>`+
    S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b>${planRows(m)}</div>`).join('')+`<p class="demo">Dates approximatives, calculées à partir du nombre de jours demandé par chacun.</p>`}
@@ -727,8 +777,7 @@ function render(){
   $('#bk')&&($('#bk').onclick=()=>{view={v:'list',tab:'mat'};render()});
   a.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const[mid,rid]=b.dataset.del.split(':');const m=M(mid);m.resa=m.resa.filter(r=>r.id!=rid);save();render();toast('Réservation annulée')});
   $('#mydata').onclick=()=>{view={v:'data'};render();scrollTo(0,0)};
-  if(tab==='carte'){const s=$('#map'),W=s.clientWidth,H=s.clientHeight,k=Math.min(W,H)/(2*Math.max(1600,1.25*Math.max(0,...Object.values(LX()).flat().map(Math.abs)))),cx=W/2,cy=H/2;
-   s.innerHTML=Object.entries(LX()).map(([n,[x,y]])=>{const here=S.machines.filter(m=>m.lieu===n);return `<circle cx="${cx+x*k}" cy="${cy-y*k}" r="${here.length?14:6}" fill="${here.some(m=>m.etat==='pris')?'var(--work)':here.length?'var(--ok)':'var(--line)'}"/><text x="${cx+x*k}" y="${cy-y*k+(here.length?30:22)}" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(n)}${here.length?' ('+here.length+')':''}</text>`}).join('')}
+  if(tab==='carte')drawMap($('#map'));
   if(tab==='admin')bindAdmin(a);
   return}
  const m=M(view.id);
