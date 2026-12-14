@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CDB · Cuma de Breny</title>
+<meta name="theme-color" content="#1d3b2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CDB">
+<meta name="application-name" content="CDB">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: outil de cour de ferme, direct, gros boutons, lisible au soleil avec des gants
+   IDEA: le carnet de bord du hangar CUMA, une fiche par machine
+   PICTURE: la liste des machines avec leur statut, puis la carte du trajet GPS
+   COLOUR and TYPE: jaune machine agricole, encre vert très sombre, blanc; Barlow Condensed + Barlow
+   LAYOUT: une colonne de téléphone, barre du haut, cartes pleine largeur, bouton d'action en bas */
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ee,#121a15);--card:light-dark(#fff,#1b2620);--ink:light-dark(#14231a,#eef2ec);--mute:light-dark(#5d6b62,#9fb0a5);--line:light-dark(#dcdcd2,#2c3a31);--yel:#f2b705;--deep:#1d3b2a;--ok:light-dark(#2f7d46,#6fcf8b);--bad:light-dark(#b3401f,#ff8a66);--work:light-dark(#d08a00,#f2b705)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+header{background:var(--deep);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header h1{font-size:26px;flex:1}header h1{color:var(--yel)}header h1 small{color:#fff;font:500 15px Barlow,sans-serif;margin-left:6px;white-space:nowrap}
+header button{background:none;border:1px solid #ffffff55;color:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;min-height:40px}
+main{max-width:560px;margin:0 auto;padding:16px 16px 120px}
+.demo{font-size:13px;color:var(--mute);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.mach{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.ico{width:52px;height:52px;border-radius:12px;background:var(--yel);display:grid;place-items:center}
+.ico svg{width:34px;height:34px}
+.mach h3{font-size:21px}.sub{font-size:14px;color:var(--mute)}
+.pill{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.pill.libre{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.pb{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}.pill.off{background:var(--line);color:var(--mute)}.okb{background:var(--ok);color:#fff;border-color:var(--ok)}
+.pill.pris{background:color-mix(in srgb,var(--work) 22%,transparent);color:var(--work)}
+h2{font-size:30px;margin:6px 0 12px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+input:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.btn{display:block;width:100%;min-height:54px;border:0;border-radius:14px;background:var(--yel);color:#1b1b0f;font:700 19px "Barlow Condensed",sans-serif;letter-spacing:.02em;margin-top:16px;cursor:pointer}
+.btn.sec{background:transparent;border:2px solid var(--line);color:var(--ink)}
+.chk{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:0 12px;min-height:44px;cursor:pointer}
+.seg button.on[data-v=ok]{background:var(--ok);color:#fff}.seg button.on[data-v=pb]{background:var(--bad);color:#fff}
+.hint{font-size:14px;color:var(--mute);margin:4px 0 0}
+.prev{background:color-mix(in srgb,var(--yel) 18%,transparent);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:6px}
+.fig{position:relative;height:300px;border-radius:12px;overflow:hidden;background:light-dark(#e6ead9,#1a2a1f)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.big{font:700 clamp(40px,12vw,56px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--bg);border-radius:12px;padding:10px 12px}.stat b{display:block;font-size:20px;white-space:nowrap}
+input[type=range]{padding:0;min-height:44px;accent-color:var(--work)}
+.hist{font-size:14px;border-top:1px solid var(--line);padding:8px 0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}.tabs button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none}.toast.on{opacity:1}
+.subnav{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:68px;z-index:4;background:var(--bg,#f3f1ea);padding:6px 0 10px;margin-bottom:4px;scrollbar-width:none}.subnav button{flex:1 1 auto;min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Barlow,sans-serif;cursor:pointer;white-space:nowrap}.subnav button.on{background:var(--deep);color:#fff;border-color:var(--deep)}.subnav .cnt{margin-left:4px}
+.tabs{display:flex;flex-wrap:wrap}.tabs button{min-width:70px}
+.slot{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.slot.cur{display:block;color:var(--work)}.slot.me{background:color-mix(in srgb,var(--yel) 14%,transparent);border-radius:10px;padding-inline:8px}
+.rk{width:30px;height:30px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+.mini{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Barlow,sans-serif;cursor:pointer}
+.big2{min-height:48px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.seg2 button{min-height:48px;border-radius:12px;border:2px solid var(--line);background:none;color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}.seg2 button.on{border-color:var(--work);background:color-mix(in srgb,var(--yel) 22%,transparent)}
+.warn{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--ink);border-radius:12px;padding:12px;margin-top:12px}
+.scroll{overflow-x:auto;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}.n{text-align:right}td.w{white-space:normal}tfoot td{font-weight:700}
+.tar{display:flex;align-items:center;gap:6px;white-space:nowrap}.tar input{width:84px}
+[hidden]{display:none!important}
+.h3{font-size:19px;margin:16px 0 0}details{margin-top:12px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+.rowbtn{width:100%;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:56px}
+.urow{border-top:1px solid var(--line);padding:8px 0 12px}.acts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}
+.tick{display:flex;align-items:center;gap:8px;font-weight:500;margin:0;min-height:40px}.tick input{width:22px;height:22px;min-height:0}
+.qrow{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:8px}
+.qbox{border-top:1px solid var(--line);padding:12px 0}.qx{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px}
+.rmk{min-height:44px;padding:8px 12px;font-size:16px}
+.cam{position:relative;margin:0;display:flex;align-items:center;justify-content:center;min-width:84px;min-height:44px;border:1px dashed var(--line);border-radius:12px;font-weight:600;font-size:14px;cursor:pointer}
+.cam input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+.mini:disabled{opacity:.35}
+.h3s{font-size:20px;margin:18px 0 10px}
+.acts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.act-tile{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;min-height:92px;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;border-left:6px solid var(--yel)}
+.act-tile b{font:700 22px/1.05 "Barlow Condensed",sans-serif}.act-tile.off{border-left-color:var(--line);opacity:.8}
+#cg{width:24px;height:24px;flex:none;min-height:0}.ess{padding-left:20px;margin:8px 0}.ess li{margin-bottom:8px}.lnk{display:block;margin:18px auto 0;background:none;border:0;color:var(--ink);text-decoration:underline;font:500 15px Barlow,sans-serif;min-height:44px;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}
+.back{background:none;border:0;color:var(--ink);font:600 15px Barlow,sans-serif;min-height:44px;padding:0;cursor:pointer}
+.grid th.c,.grid td.c{text-align:center;padding:6px 4px}.grid th.c{font-size:12px;white-space:normal;max-width:70px}.grp td{background:var(--bg);font-weight:700;font-size:13px;padding-top:10px}.nm{white-space:nowrap}.cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:12px;background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok);font-weight:700;font-size:13px}
+.grid tr>:first-child{position:sticky;left:0;background:var(--card);z-index:1}.grid .grp td{background:var(--bg)}
+.grid input{width:22px;height:22px;min-height:0}
+.chip{display:inline-flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:2px 2px 2px 10px;margin:2px 4px 2px 0;font-size:14px;white-space:nowrap}
+.x{background:none;border:0;color:var(--mute);min-width:36px;min-height:36px;cursor:pointer;font:inherit;font-size:13px}
+.cam.wide{min-height:52px;margin-top:0}.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:10px}.th{position:relative}.th img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}.th .x{position:absolute;top:2px;right:2px;background:#000a;color:#fff;border-radius:50%;min-width:32px;min-height:32px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+#gbar{position:sticky;top:68px;z-index:4;background:#fff4cc;border-bottom:2px solid var(--yel);padding:10px max(4vw,16px);font-size:15px}
+#gbar.err{background:#fde2dd;border-color:var(--bad)}#gbar b{display:block}#gbar .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bad);margin-right:6px;animation:bl 1.2s infinite}
+@keyframes bl{50%{opacity:.25}}.gopt{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:16px}.gopt input{width:22px;height:22px;margin-top:2px}
+.netbar{background:#fde2dd;color:#5a1a08;padding:8px max(4vw,16px);font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>CDB <small>Cuma de Breny</small></h1><button id="who" type="button">Connexion</button></header>
+<div id="gbar" hidden aria-live="polite"></div><div id="net" class="netbar" hidden aria-live="polite"></div>
+<main id="app"><p>Chargement…</p></main>
+<div class="toast" id="toast"></div>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='cuma-breny-proto-v13';
+const ICON='<svg viewBox="0 0 40 40" fill="#1b1b0f"><rect x="6" y="14" width="16" height="10" rx="2"/><rect x="16" y="8" width="10" height="10" rx="1.5" fill="none" stroke="#1b1b0f" stroke-width="2.5"/><circle cx="12" cy="29" r="6"/><circle cx="12" cy="29" r="2.4" fill="#f2b705"/><circle cx="30" cy="30" r="4.5"/><circle cx="30" cy="30" r="1.8" fill="#f2b705"/><rect x="22" y="20" width="12" height="5" rx="1.5"/></svg>';
+const LAT0=49.1850,LON0=3.3600,MLAT=111320,mlon=lat=>MLAT*Math.cos(lat*Math.PI/180);
+const lieu0=(n,x,y,h)=>({n,lat:+(LAT0+y/MLAT).toFixed(5),lon:+(LON0+x/mlon(LAT0)).toFixed(5),hangar:!!h});
+const hangar=()=>S.lieux.find(l=>l.hangar)||S.lieux[0];
+const LX=()=>{const h=hangar();return Object.fromEntries(S.lieux.map(l=>[l.n,[(l.lon-h.lon)*mlon(h.lat),(l.lat-h.lat)*MLAT]]))};
+const coordsOf=t=>{const m=String(t).replace(/%2C/gi,',').match(/(-?\d{1,2}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/);if(!m)return null;const lat=+m[1],lon=+m[2];return Math.abs(lat)<=90&&Math.abs(lon)<=180?{lat:+lat.toFixed(5),lon:+lon.toFixed(5)}:null};
+const fmtC=l=>`${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}`;
+const UNIT={h:'h',voyages:'voyage',ha:'ha','unités':'unité'};
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const TODAY=iso(new Date());
+const jour=s=>parse(s).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const Q=(...l)=>l.map((q,i)=>({id:'q'+i,q}));
+const ED=(qs,pb={})=>Object.fromEntries(qs.map(x=>[x.id,{v:pb[x.q]?'pb':'ok',r:pb[x.q]||''}]));
+function seed(){
+ const qT=Q('Pneus en état','Feux et gyrophare en état','Niveaux (huile, AdBlue) faits','Cabine propre','Dégâts visibles');
+ const qH=Q('Dents en place','Graissage fait','Signalisation présente','Dégâts visibles');
+ const qS=Q('Trémie vidée et propre','Socs / disques en état','Traceurs en état','Signalisation présente');
+ const qE=Q('Feux en état','Volet arrière présent','Hérissons en état','Graissage fait','Propreté');
+ return{
+ acts:['Épandage','Fenaison','Moisson','Semis','Traction'],
+ socs:['EARL de la Croix','GAEC des Prés','EARL du Moulin','Ferme M.','GAEC du Bourg'],
+ ins:{'EARL de la Croix|Michel B.':['Épandage','Fenaison','Moisson','Semis','Traction'],'GAEC du Bourg|Michel B.':['Fenaison'],'GAEC des Prés|Jean-Paul R.':['Semis','Traction'],'GAEC des Prés|Claire D.':['Épandage','Semis','Traction'],'EARL du Moulin|Sophie L.':['Épandage','Semis','Traction'],'Ferme M.|Antoine M.':['Semis','Traction']},
+ users:[{n:'Michel B.',socs:['EARL de la Croix','GAEC du Bourg'],role:'general',acts:[]},{n:'Sophie L.',socs:['EARL du Moulin'],role:'act',acts:['Épandage','Semis']},{n:'Jean-Paul R.',socs:['GAEC des Prés'],role:'',acts:[]},{n:'Claire D.',socs:['GAEC des Prés'],role:'',acts:[]},{n:'Antoine M.',socs:['Ferme M.'],role:'',acts:[]},{n:'Lucas P.',socs:['GAEC du Bourg'],role:'',acts:[]}],
+ tauxRep:25,
+ ents:[{id:30,m:'trac',pid:'p1',t:'Vidange moteur',d:add(TODAY,-75),u:'Michel B.',cpt:4550,cout:186,note:'Huile 15W40 + filtre'},{id:31,m:'trac',pid:'p2',t:'Graissage complet',d:add(TODAY,-9),u:'Sophie L.',cpt:4790,cout:0,note:''},{id:32,m:'trac',pid:'p3',t:'Contrôle annuel (freins, éclairage)',d:add(TODAY,-340),u:'Michel B.',cpt:4400,cout:0,note:'RAS'},{id:33,m:'herse',pid:'p5',t:'Graissage',d:add(TODAY,-20),u:'Jean-Paul R.',cout:0,note:''},{id:34,m:'presse',pid:'p4',t:'Graissage',d:add(TODAY,-60),u:'Michel B.',cpt:14800,cout:0,note:''},{id:35,m:'epandeur',pid:'p7',t:'Graissage des hérissons',d:add(TODAY,-30),u:'Claire D.',cpt:1110,cout:0,note:''}],
+ lieux:[lieu0('Hangar CUMA',0,0,1),lieu0('Ferme des Prés',-900,500),lieu0('La Croix Rouge',1300,-300),lieu0('Le Bas-Breny',400,1200)],
+ reps:[{id:8,m:'herse',u:'Jean-Paul R.',soc:'GAEC des Prés',d:add(TODAY,-2),desc:'Dent cassée sur la 3e rangée, remplacée',pieces:[{f:'Ets Martin',mt:42.5,nbl:'2231',par:'cuma',bl:['BL-2231.pdf'],fac:''}],h:1.5,st:'attente'},{id:9,m:'trac',u:'Sophie L.',soc:'EARL du Moulin',d:add(TODAY,-10),desc:'Durite de refroidissement fendue',pieces:[{f:'Agri Pièces',mt:68,nbl:'A-5567',par:'cuma',bl:['bl_durite.jpg'],fac:''},{f:'Garage du Bourg',mt:15,nbl:'',par:'moi',bl:['ticket.jpg'],fac:''}],h:2,st:'ok'}],
+ demandes:[{id:5,n:'Lucas P.',soc:'GAEC du Bourg',act:'Épandage',le:add(TODAY,-1)},{id:6,n:'Lucas P.',soc:'GAEC du Bourg',act:'Traction',le:add(TODAY,-1)},{id:7,n:'Antoine M.',soc:'Ferme M.',act:'Épandage',le:TODAY}],
+ me:null,seq:20,
+ machines:[
+  {id:'trac',plan:[{id:'p1',t:'Vidange moteur',every:250,u:'cpt'},{id:'p2',t:'Graissage complet',every:50,u:'cpt'},{id:'p3',t:'Contrôle annuel (freins, éclairage)',every:365,u:'j'}],nom:'Tracteur 140 ch',act:'Traction',compteur:'h',largeur:0,vmin:5,vmax:15,tarif:32,etat:'libre',lieu:'Hangar CUMA',dernier:'Sophie L.',cpt:4812.5,qs:qT,
+   ed:ED(qT,{'Feux et gyrophare en état':'Gyrophare qui clignote mal'}),rq:'',resa:[{id:1,u:'Claire D.',le:add(TODAY,-3),souh:'',j:2},{id:2,u:'Antoine M.',le:add(TODAY,-1),souh:add(TODAY,6),j:1}]},
+  {id:'herse',plan:[{id:'p5',t:'Graissage',every:30,u:'j'}],nom:'Herse étrille 12 m',act:'Semis',compteur:'',largeur:12,vmin:5,vmax:15,tarif:6,etat:'pris',pris:'Jean-Paul R.',retour:add(TODAY,1),lieu:'Ferme des Prés',dernier:'Jean-Paul R.',qs:qH,
+   ed:ED(qH,{'Graissage fait':'Graisseur gauche bouché'}),rq:'',resa:[{id:3,u:'Michel B.',le:add(TODAY,-4),souh:add(TODAY,5),j:2},{id:4,u:'Claire D.',le:add(TODAY,-2),souh:'',j:3}]},
+  {id:'semoir',plan:[{id:'p6',t:'Révision avant semis',every:365,u:'j'}],nom:'Semoir à céréales 3 m',act:'Semis',compteur:'',largeur:3,vmin:4,vmax:12,tarif:14,etat:'libre',lieu:'La Croix Rouge',dernier:'Antoine M.',qs:qS,
+   ed:ED(qS,{'Trémie vidée et propre':'Reste un peu de blé au fond'}),rq:'',resa:[]},
+  {id:'presse',plan:[{id:'p4',t:'Graissage',every:500,u:'cpt'}],nom:'Presse à balles rondes',act:'Fenaison',compteur:'unités',largeur:0,vmin:5,vmax:15,tarif:1.8,etat:'libre',lieu:'Hangar CUMA',dernier:'Michel B.',cpt:15230,qs:Q('Ficelle / filet en place','Pick-up en état','Graissage fait','Signalisation présente'),
+   ed:{},rq:'',resa:[]},
+  {id:'epandeur',plan:[{id:'p7',t:'Graissage des hérissons',every:100,u:'cpt'}],nom:'Épandeur à fumier 14 t',act:'Épandage',compteur:'voyages',largeur:0,vmin:5,vmax:15,tarif:4.5,etat:'libre',lieu:'Le Bas-Breny',dernier:'Claire D.',cpt:1203,qs:qE,
+   ed:ED(qE,{'Feux en état':'Feu arrière droit cassé'}),rq:'',resa:[]}
+ ],
+ usages:[
+  {d:add(TODAY,-3),u:'Sophie L.',m:'trac',q:6.5,un:'h'},{d:add(TODAY,-6),u:'Claire D.',m:'herse',q:18.2,un:'ha'},
+  {d:add(TODAY,-5),u:'Claire D.',m:'epandeur',q:22,un:'voyages'},{d:add(TODAY,-8),u:'Michel B.',m:'trac',q:11,un:'h'},
+  {d:add(TODAY,-12),u:'Antoine M.',m:'semoir',q:9.4,un:'ha'},{d:add(TODAY,-9),u:'Michel B.',m:'presse',q:212,un:'unités'},{d:add(TODAY,-15),u:'Claire D.',m:'trac',q:4,un:'h'},
+  {d:add(TODAY,-20),u:'Claire D.',m:'epandeur',q:15,un:'voyages'},{d:add(TODAY,-18),u:'Michel B.',m:'herse',q:7.6,un:'ha',est:8.1}]
+ }}
+let S;
+/* ================= PRODUCTION : base Supabase, connexion, synchronisation ================= */
+const CFG=window.CDB_CONFIG||{};
+const nid=()=>Date.now()*100+Math.floor(Math.random()*100);
+const SB=window.supabase&&CFG.url&&CFG.key?supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
+const LSK='cdb-'+(CFG.url||'x').replace(/\W/g,'').slice(-24);
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(LSK+k))}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(LSK+k):localStorage.setItem(LSK+k,JSON.stringify(v))}catch(e){}};
+/* JSON à clés triées : même texte côté téléphone et côté base */
+const cj=v=>v===null||typeof v!=='object'?(v===undefined?undefined:JSON.stringify(v)):Array.isArray(v)?'['+v.map(x=>{const s=cj(x);return s===undefined?'null':s}).join(',')+']':'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined&&typeof v[k]!=='function').map(k=>JSON.stringify(k)+':'+cj(v[k])).join(',')+'}';
+const normTel=t=>{let d=String(t||'').replace(/\D/g,'');if(/^0[1-9]\d{8}$/.test(d))d='33'+d.slice(1);else if(/^00/.test(d))d=d.slice(2);return d};
+const telFr=t=>{const d=normTel(t);return /^33\d{9}$/.test(d)?('0'+d.slice(2)).replace(/(\d\d)(?=\d)/g,'$1 '):t};
+const SEP='\u0001',KY=(c,i)=>c+SEP+i,splitK=k=>{const c=k.slice(0,k.indexOf(SEP));return[c,k.slice(c.length+1)]};
+const SINGLE=['acts','socs','lieux'],DICT=['ins','cgu','cguLe'],LIST={users:'n',machines:'id',ents:'id',reps:'id',demandes:'id',usages:'id'};
+const DEF_CONF={tauxRep:25,smsOn:false,open:false,notif:false};
+const EMPTY=new Set([cj({v:[]}),cj(DEF_CONF)]);
+function explode(s){const o=new Map(),put=(c,i,d)=>o.set(KY(c,String(i)),cj(d));
+ SINGLE.forEach(c=>put(c,'x',{v:s[c]||[]}));
+ put('config','x',{tauxRep:s.tauxRep??25,smsOn:!!s.smsOn,open:!!s.open,notif:!!s.notif});
+ DICT.forEach(c=>Object.entries(s[c]||{}).forEach(([k,v])=>put(c,k,{v})));
+ for(const c in LIST)(s[c]||[]).forEach(x=>{if(c==='machines'){const{resa,...m}=x;put(c,m.id,m);(resa||[]).forEach(r=>put('resa',m.id+'~'+r.id,{...r,_m:m.id}))}else put(c,x[LIST[c]],x)});
+ return o}
+function implode(map){const s={acts:[],socs:[],lieux:[],ins:{},cgu:{},cguLe:{},users:[],machines:[],ents:[],reps:[],demandes:[],usages:[],...DEF_CONF},resa=[];
+ for(const[k,j]of map){if(j==null)continue;const[c,i]=splitK(k);let d;try{d=JSON.parse(j)}catch(e){continue}
+  if(SINGLE.includes(c))s[c]=d.v||[];else if(c==='config')Object.assign(s,d);else if(DICT.includes(c))s[c][i]=d.v;else if(c==='resa')resa.push(d);else if(LIST[c])s[c].push(d)}
+ s.machines.forEach(m=>{m.resa=[];m.qs=m.qs||[];m.ed=m.ed||{};m.plan=m.plan||[]});
+ s.users.forEach(u=>{u.socs=u.socs||[];u.acts=u.acts||[];u.role=u.role||''});
+ resa.forEach(r=>{const m=s.machines.find(x=>x.id===r._m);if(m){const{_m,...x}=r;m.resa.push(x)}});
+ return s}
+let base=new Map(lsGet('base')||[]),pending=new Map(lsGet('pend')||[]),session=null,level=null,loaded=false,netErr=false,flushing=false,flushT=null,liveT=null;
+const merged=()=>{const m=new Map(base);for(const[k,j]of pending)j==null?m.delete(k):m.set(k,j);return m};
+let persistT=null;const persist=()=>{clearTimeout(persistT);persistT=setTimeout(()=>{lsSet('base',[...base]);lsSet('pend',[...pending])},200)};
+S=implode(merged());S.me=null;
+function save(){if(!session)return;const cur=explode(S),m=merged();
+ for(const[k,j]of cur)if(m.get(k)!==j&&!(!m.has(k)&&EMPTY.has(j)))pending.set(k,j);
+ for(const k of m.keys())if(!cur.has(k))pending.set(k,null);
+ persist();netBar();flushSoon()}
+const isNet=e=>!e||!e.code||/fetch|network|timeout|load failed/i.test(e.message||'');
+function flushSoon(d=300){clearTimeout(flushT);flushT=setTimeout(flush,d)}
+async function flush(){if(flushing||!SB||!session||!pending.size)return;flushing=true;let refused=0;
+ const done=([k,j],err)=>{if(pending.get(k)!==j)return;if(err){refused++;pending.delete(k);return}pending.delete(k);j==null?base.delete(k):base.set(k,j)};
+ try{const all=[...pending],grps=[all.filter(e=>e[0].startsWith('users'+SEP)),all.filter(e=>!e[0].startsWith('users'+SEP))];
+  for(const g of grps){const ups=g.filter(e=>e[1]!=null),dels=g.filter(e=>e[1]==null);
+   for(let i=0;i<ups.length;i+=200){const part=ups.slice(i,i+200),rows=part.map(([k,j])=>{const[c,id]=splitK(k);return{coll:c,id,data:JSON.parse(j)}});
+    const{error}=await SB.from('cdb_items').upsert(rows,{onConflict:'coll,id'});
+    if(!error)part.forEach(e=>done(e,null));else if(isNet(error))throw error;
+    else for(let x=0;x<rows.length;x++){const r=await SB.from('cdb_items').upsert([rows[x]],{onConflict:'coll,id'});if(r.error&&isNet(r.error))throw r.error;done(part[x],r.error)}}
+   for(const e of dels){const[c,id]=splitK(e[0]);const{error}=await SB.from('cdb_items').delete().eq('coll',c).eq('id',id);if(error&&isNet(error))throw error;done(e,error)}}
+  netErr=false}
+ catch(e){netErr=true;flushSoon(15000)}
+ finally{flushing=false;persist();netBar();if(refused){toast(refused>1?refused+' modifications refusées (droits insuffisants) : annulées':'Modification refusée (droits insuffisants) : annulée');applyRemote(true)}else if(pending.size&&!netErr)flushSoon()}}
+let pushTried=false;function identify(){if(!session){S.me=null;return}const u=session.user||{},ph=normTel(u.phone),em=String(u.email||'').toLowerCase();
+ const me=S.users.find(x=>(ph&&normTel(x.tel)===ph)||(em&&String(x.email||'').toLowerCase()===em));S.me=me?me.n:null;
+ if(S.me&&S.notif&&!pushTried&&pushOk()&&Notification.permission==='granted'){pushTried=true;setTimeout(()=>pushSub(true),2000)}}
+const quiet=()=>{const v=view.v,ae=document.activeElement;return /^(list|fiche|carnet|data)$/.test(v)&&!(ae&&ae.closest&&ae.closest('#app')&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))};
+function applyRemote(force){S=implode(merged());identify();if(force||quiet()||!S.me)render()}
+const applySoon=()=>{clearTimeout(liveT);liveT=setTimeout(()=>applyRemote(false),400)};
+async function fetchAll(){const out=[];for(let f=0;;f+=1000){const{data,error}=await SB.from('cdb_items').select('coll,id,data').order('n').range(f,f+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
+async function load(){if(!SB||!session)return;try{const[rows,lv]=await Promise.all([fetchAll(),SB.rpc('cdb_level')]);
+  base=new Map(rows.map(r=>[KY(r.coll,r.id),cj(r.data)]));level=lv.error?null:lv.data;loaded=true;netErr=false;persist();applyRemote(true);flushSoon()}
+ catch(e){netErr=true;loaded=true;netBar();applyRemote(true)}}
+let chan=null;function live(){if(!SB||chan)return;chan=SB.channel('cdb-items').on('postgres_changes',{event:'*',schema:'public',table:'cdb_items'},p=>{
+  if(p.eventType==='DELETE'){if(p.old&&p.old.coll)base.delete(KY(p.old.coll,p.old.id))}else if(p.new&&p.new.coll)base.set(KY(p.new.coll,p.new.id),cj(p.new.data));persist();applySoon()}).subscribe()}
+function netBar(){const b=$('#net');if(!b)return;const n=pending.size,fq=typeof FQ!=='undefined'?FQ.n:0,off=netErr||!navigator.onLine;b.hidden=!off&&!fq;
+ b.textContent=(off?'Pas de réseau. ':'')+(n?`${n} modification${n>1?'s':''} gardée${n>1?'s':''} sur le téléphone. `:'')+(fq?`${fq} photo${fq>1?'s':''} ou document${fq>1?'s':''} en attente d'envoi. `:'')+(off?(n||fq?'Envoi automatique dès le retour du réseau.':'Les données affichées sont celles du dernier passage.'):'Envoi en cours…')}
+addEventListener('online',()=>{netBar();flushSoon(0);load()});addEventListener('offline',netBar);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(iso(new Date())!==TODAY&&quiet()){location.reload();return}if(session){load();flushSoon(0);pump()}});
+async function signOut(){try{if(chan){SB.removeChannel(chan);chan=null}await SB.auth.signOut()}catch(e){}session=null;level=null;loaded=false;base=new Map();pending=new Map();lsSet('base',null);lsSet('pend',null);S=implode(new Map());S.me=null;view={v:'list'};render()}
+
+/* ---------- écrans de connexion ---------- */
+let lg={step:'tel'};
+function prodGate(a){
+ if(!SB){a.innerHTML=`<h2>Configuration</h2><div class="card"><p>L'appli n'est pas encore reliée à sa base de données (fichier config.js).</p></div>`;return}
+ if(!session){
+  if(lg.step==='mail'||lg.step==='mail2'){a.innerHTML=`<h2>Connexion par e-mail</h2><div class="card"><label for="em">Adresse e-mail</label><input id="em" type="email" inputmode="email" autocomplete="email" value="${esc(lg.em||'')}">
+   ${lg.step==='mail2'?`<p class="prev">E-mail envoyé à ${esc(lg.em)}. Tapez ici le code qu'il contient (pensez à regarder dans les courriers indésirables). Vous pouvez aussi ouvrir le lien de l'e-mail sur cet appareil.</p><label for="pin">Code reçu</label><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="10"><button class="btn" id="go">Se connecter</button><button class="btn sec" id="send">Renvoyer l'e-mail</button>`:`<button class="btn" id="send">Recevoir un code par e-mail</button>`}
+   <p class="hint">Une seule fois par appareil : ensuite, l'appli reste connectée.</p></div><button class="lnk" id="bytel">Se connecter avec le numéro de portable</button>`;
+   $('#bytel').onclick=()=>{lg={step:'tel'};render()};
+   $('#send').onclick=async()=>{const em=$('#em').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){toast('Adresse e-mail incorrecte');return}$('#send').disabled=true;
+    const{error}=await SB.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});$('#send').disabled=false;
+    if(error){toast(/rate|limit|seconds/i.test(error.message)?'Trop d\'envois rapprochés : réessayez dans quelques minutes':'Envoi impossible : '+error.message);return}lg={step:'mail2',em};render();setTimeout(()=>$('#pin')&&$('#pin').focus(),50)};
+   $('#go')&&($('#go').onclick=async()=>{const{error}=await SB.auth.verifyOtp({email:lg.em,token:$('#pin').value.trim(),type:'email'});if(error)toast('Code incorrect ou expiré')});return}
+  a.innerHTML=`<h2>Connexion</h2><div class="card"><label for="tel">Numéro de portable</label><input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="06 12 34 56 78" value="${esc(lg.tel||'')}">
+   ${lg.step==='code'?`<p class="prev">Code envoyé par SMS au ${esc(telFr(lg.tel))}. Votre téléphone le propose souvent tout seul au-dessus du clavier.</p><label for="pin">Code reçu</label><input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button class="btn" id="go">Se connecter</button><button class="btn sec" id="sms">Renvoyer un code</button>`:`<button class="btn" id="sms">Recevoir un code par SMS</button>`}
+   <p class="hint">Une seule fois par téléphone : ensuite, l'appli reste connectée.</p></div><button class="btn sec" id="bymail">Se connecter par e-mail</button>`;
+  $('#bymail').onclick=()=>{lg={step:'mail'};render()};
+  $('#sms').onclick=async()=>{const t=normTel($('#tel').value);if(!/^33[67]\d{8}$/.test(t)&&!/^\d{10,15}$/.test(t)){toast('Numéro de portable incorrect');return}$('#sms').disabled=true;
+   const{error}=await SB.auth.signInWithOtp({phone:'+'+t});$('#sms').disabled=false;
+   if(error){toast(/provider|sms|phone/i.test(error.message)&&!/rate/i.test(error.message)?'La connexion par SMS n\'est pas encore activée : connectez-vous par e-mail.':/rate|seconds/i.test(error.message)?'Patientez un peu avant de redemander un code':'Envoi impossible : '+error.message);return}
+   lg={step:'code',tel:t};render();setTimeout(()=>$('#pin')&&$('#pin').focus(),50)};
+  $('#go')&&($('#go').onclick=async()=>{const{error}=await SB.auth.verifyOtp({phone:'+'+lg.tel,token:$('#pin').value.trim(),type:'sms'});if(error)toast('Code incorrect ou expiré')});return}
+ if(!loaded){a.innerHTML=`<h2>Chargement…</h2><p class="hint">Récupération des données de la CUMA.</p>`;return}
+ const u=session.user||{},qui=u.phone?telFr(u.phone):u.email||'';
+ if(level===9){a.innerHTML=`<h2>Premier démarrage</h2><div class="card"><p>La base de la CUMA est vide. Vous allez en être <b>l'administrateur général</b>.</p>
+  <label for="bn">Votre nom (Prénom N.)</label><input id="bn" autocomplete="name"><label for="bt">Votre portable</label><input id="bt" type="tel" inputmode="tel" value="${esc(u.phone?telFr(u.phone):'')}"><p class="hint">Connecté avec ${esc(qui)}.</p></div>
+  <button class="btn" id="bok">Créer mon compte administrateur</button><button class="btn sec" id="out">Se déconnecter</button>`;
+  $('#out').onclick=signOut;
+  $('#bok').onclick=()=>{const n=$('#bn').value.trim(),t=$('#bt').value.trim();if(!n){toast('Indiquez votre nom');return}
+   S.users=[{n,tel:t,email:u.email||'',socs:[],role:'general',acts:[]}];if(!S.acts.length)S.acts=['Épandage','Fenaison','Moisson','Semis'];
+   if(!S.lieux.length)S.lieux=[{n:'Hangar CUMA',lat:LAT0,lon:LON0,hangar:true,auto:true}];S.me=n;level=4;save();view={v:'list',tab:'admin',sub:'admin'};render();toast('Compte créé : vous pouvez importer le fichier Excel')};return}
+ const me=meU();
+ if(!S.me&&S.open&&lg.step==='j2'){joinOpen(a,u);return}
+ if(S.me&&me.attente){a.innerHTML=`<h2>Demande envoyée</h2><div class="card"><p>Bonjour ${esc(me.n)}, votre demande d'inscription est bien arrivée. Un administrateur doit la valider avant que vous puissiez utiliser le matériel.</p></div><button class="btn" id="rl">Actualiser</button><button class="btn sec" id="out">Se déconnecter</button>`;
+  $('#rl').onclick=()=>{loaded=false;render();load()};$('#out').onclick=signOut;return}
+ a.innerHTML=`<h2>Bienvenue</h2><div class="card"><p>${u.phone?'Le numéro':'L\'adresse'} ${esc(qui)} n'est pas encore enregistré${u.phone?'':'e'} à la CUMA.</p><p class="hint">Si vous êtes déjà adhérent, demandez à un administrateur de l'ajouter à votre fiche (Admin › Adhérents). Sinon, faites une demande d'inscription.</p></div>
+  <button class="btn" id="join">${S.open?'M\'inscrire':'Demander l\'inscription'}</button><button class="btn sec" id="rl">Actualiser</button><button class="btn sec" id="out">Se déconnecter</button>`;
+ $('#join')&&($('#join').onclick=()=>{if(S.open){lg.j={acts:[],adm:[]};lg.step='j2'}else view={v:'join'};render()});$('#rl').onclick=()=>{loaded=false;render();load()};$('#out').onclick=signOut}
+
+/* ---------- admin : import Excel, e-mails des admins, sauvegarde ---------- */
+let imp=null;
+function prodAdminHTML(){const ad=[...S.users].sort((a,b)=>(b.role?1:0)-(a.role?1:0)||a.n.localeCompare(b.n));
+ return `<div class="asec" data-sec="admin"><div class="card"><b>Importer le fichier Excel</b><p class="hint">Le fichier « CDB-saisie-donnees.xlsx » rempli : activités, sociétés, adhérents, administrateurs, lieux, machines, états des lieux, entretiens. On peut le réimporter : ce qui existe déjà (même nom) est mis à jour, rien n'est supprimé.</p>
+ <input type="file" id="xls" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><div id="impres">${imp?impHTML():''}</div></div>
+ <div class="card"><b>Adresses e-mail de connexion</b><p class="hint">Chacun peut se connecter avec son adresse e-mail (code reçu par e-mail) ou avec son portable (code par SMS). Les administrateurs sont en tête de liste.</p>${ad.map(u=>`<label for="em_${esc(u.n)}">${esc(u.n)}</label><input id="em_${esc(u.n)}" type="email" data-em="${esc(u.n)}" value="${esc(u.email||'')}" placeholder="adresse e-mail">`).join('')}</div>
+ <div class="card"><b>Notifications sur les téléphones</b><p class="hint">Prévient le suivant quand une machine est rendue, ceux dont le tour est décalé, les admins quand une inscription ou une réparation attend, et l'adhérent quand sa demande est validée. Nécessite la fonction « notify » installée dans Supabase (voir le guide).</p>
+ <label class="tick"><input type="checkbox" id="notif" ${S.notif?'checked':''}>Notifications activées</label></div>
+ <div class="card"><b>Inscriptions ouvertes (lancement)</b><p class="hint">Quand c'est coché, toute personne qui se connecte avec un numéro ou une adresse inconnus peut s'inscrire directement, sans validation : elle choisit sa société, coche ses activités et celles dont elle est administrateur. Décochez quand tout le monde est inscrit : les nouvelles demandes passeront de nouveau par la validation des admins.</p>
+ <label class="tick"><input type="checkbox" id="open" ${S.open?'checked':''}>Inscriptions ouvertes</label>
+ <label>Lien à envoyer aux adhérents</label><div class="row"><input id="olink" readonly value="${esc(location.origin+location.pathname)}"><button class="mini" id="ocopy">Copier</button></div>
+ ${S.users.some(u=>u.auto&&u.role)?`<p class="hint" style="margin-top:10px"><b>Administrateurs déclarés à l'inscription</b> (à vérifier, modifiables dans Administrateurs) : ${S.users.filter(u=>u.auto&&u.role).map(u=>esc(u.n)+' ('+u.acts.map(esc).join(', ')+')').join(' ; ')}</p>`:''}</div>
+ <div class="card"><b>Sauvegarde</b><p class="hint">Télécharge toutes les données de la CUMA dans un fichier, à garder en lieu sûr (il contient des données personnelles).</p><button class="btn sec" id="bak">Télécharger une sauvegarde</button></div></div>`}
+function impHTML(){if(imp.err)return `<p class="warn">${esc(imp.err)}</p>`;const c=imp.count;
+ return `<div class="prev" style="margin-top:12px"><b>Prêt à importer</b><div>${Object.entries(c).map(([k,v])=>`${esc(k)} : ${v.n}${v.nv?` (dont ${v.nv} nouveau${v.nv>1?'x':''})`:''}`).join('<br>')}</div></div>
+ ${imp.warn.length?`<div class="warn" style="margin-top:10px"><b>À vérifier</b><br>${imp.warn.slice(0,30).map(esc).join('<br>')}${imp.warn.length>30?'<br>…':''}</div>`:''}
+ <button class="btn" id="impok">Importer dans la base</button><button class="btn sec" id="impno">Annuler</button>`}
+function loadXlsx(){return window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='xlsx.mini.min.js';s.onload=ok;s.onerror=ko;document.head.append(s)})}
+const cel=v=>v==null?'':v instanceof Date?v:String(v).trim();
+const numF=v=>{if(typeof v==='number')return v;const x=parseFloat(String(v??'').replace(/\s/g,'').replace(',','.'));return isNaN(x)?null:x};
+const dateF=v=>{if(v instanceof Date&&!isNaN(v))return iso(new Date(v.getTime()+12*36e5));const m=String(v||'').match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);if(m)return `${m[3].length===2?'20'+m[3]:m[3]}-${pad(+m[2])}-${pad(+m[1])}`;return /^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(0,10):null};
+const lst=v=>String(v||'').split(/\s*(?:,|;|\bet\b|\n)\s*/).map(x=>x.trim()).filter(Boolean);
+const same=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+function buildImport(wb){const D=JSON.parse(JSON.stringify(S)),warn=[],count={},cnt=(k,nv)=>{(count[k]=count[k]||{n:0,nv:0}).n++;if(nv)count[k].nv++};
+ const sheet=n=>{const k=wb.SheetNames.find(x=>same(x,n));if(!k)return null;return XLSX.utils.sheet_to_json(wb.Sheets[k],{header:1,raw:true,defval:null})};
+ const rows=n=>{const r=sheet(n);return r?r.slice(1).filter(x=>x&&x.some(v=>cel(v)!=='')&&!/^exemple/i.test(String(cel(x[0])))):[]};
+ const findAct=n=>D.acts.find(a=>same(a,n)),addAct=n=>{let a=findAct(n);if(!a){a=n.trim();D.acts.push(a);cnt('Activités',1)}return a};
+ const findSoc=n=>D.socs.find(a=>same(a,n)),addSoc=n=>{let s=findSoc(n);if(!s){s=n.trim();D.socs.push(s)}return s};
+ const findU=n=>D.users.find(u=>same(u.n,n));
+ const X=v=>{const s=String(cel(v)).toLowerCase();return s!==''&&!/^(non|0|-|no)$/.test(s)};
+ const actAdm={};
+ rows('Activités').forEach(r=>{const n=String(cel(r[0]));if(!n)return;const nv=!findAct(n);const a=addAct(n);if(!nv)cnt('Activités');lst(cel(r[1])).forEach(p=>(actAdm[p]=actAdm[p]||[]).push(a))});
+ rows('Sociétés').forEach(r=>{const n=String(cel(r[0]));if(!n)return;cnt('Sociétés',!findSoc(n));addSoc(n)});
+ const adh=sheet('Adhérents');if(adh){const head=(adh[0]||[]).map(x=>String(cel(x))),fi=(re,d)=>{const i=head.findIndex(h=>re.test(h));return i<0?d:i},iT=fi(/portable|t[ée]l/i,1),iE=fi(/mail/i,-1),iS=fi(/soci[ée]t/i,2),
+   acol=head.map((h,i)=>i>0&&i!==iT&&i!==iE&&i!==iS&&h&&!/^autre activit/i.test(h)&&!/remarque/i.test(h)?i:-1).filter(i=>i>=0);
+  rows('Adhérents').forEach((r,k)=>{const n=String(cel(r[0])),t=String(cel(r[iT])),sn=String(cel(r[iS])),em=iE>=0?String(cel(r[iE])):'';if(!n){return}if(!sn){warn.push(`Adhérents, ${n} : société manquante, ligne ignorée`);return}
+   if(t&&!/^33\d{9}$/.test(normTel(t)))warn.push(`Adhérents, ${n} : numéro « ${t} » à vérifier`);
+   if(!findSoc(sn))cnt('Sociétés',1);const soc=addSoc(sn);let u=findU(n);const nv=!u;
+   if(!u){u={n,tel:t,socs:[],role:'',acts:[]};D.users.push(u)}else if(t)u.tel=t;
+   if(em){if(!/^\S+@\S+\.\S+$/.test(em))warn.push(`Adhérents, ${n} : e-mail « ${em} » à vérifier`);else u.email=em}
+   if(!t&&!u.tel&&!u.email)warn.push(`Adhérents, ${n} : ni portable ni e-mail, il ne pourra pas se connecter`);
+   if(!u.socs.includes(soc))u.socs.push(soc);delete u.attente;cnt('Adhérents (ligne par société)',nv);
+   const k2=K(soc,u.n),l=new Set(D.ins[k2]||[]);acol.forEach(i=>{if(X(r[i]))l.add(addAct(head[i]))});D.ins[k2]=[...l]})}
+ rows('Administrateurs').forEach(r=>{const n=String(cel(r[0])),ro=String(cel(r[1])).toLowerCase();if(!n)return;let u=findU(n);
+  if(!u){warn.push(`Administrateurs, ${n} : absent de l'onglet Adhérents, ajouté sans portable`);u={n,tel:'',socs:[],role:'',acts:[]};D.users.push(u)}
+  if(/g[ée]n[ée]ral/.test(ro))u.role='general';else{if(u.role!=='general')u.role='act';lst(cel(r[2])).forEach(a=>{const x=addAct(a);if(!u.acts.includes(x))u.acts.push(x)})}cnt('Administrateurs')});
+ Object.entries(actAdm).forEach(([n,acts])=>{const u=findU(n);if(!u){warn.push(`Activités : administrateur « ${n} » absent de l'onglet Adhérents`);return}if(u.role!=='general')u.role='act';acts.forEach(a=>{if(!u.acts.includes(a))u.acts.push(a)})});
+ const lr=rows('Lieux');let hg=null;lr.forEach(r=>{const n=String(cel(r[0])),la=numF(r[1]),lo=numF(r[2]);if(!n)return;if(la==null||lo==null||Math.abs(la)>90||Math.abs(lo)>180){warn.push(`Lieux, ${n} : coordonnées manquantes ou incorrectes, ignoré`);return}
+  let l=D.lieux.find(x=>same(x.n,n));cnt('Lieux',!l);if(!l){l={n:n.trim(),hangar:false};D.lieux.push(l)}l.lat=+la.toFixed(5);l.lon=+lo.toFixed(5);if(X(r[3]))hg=l});
+ if(hg){D.lieux.forEach(l=>l.hangar=l===hg);D.lieux=D.lieux.filter(l=>!(l.auto&&l!==hg&&!D.machines.some(m=>m.lieu===l.n)))}
+ const hang=(D.lieux.find(l=>l.hangar)||D.lieux[0]||{}).n||'';
+ const CPT={heures:'h',heure:'h',h:'h',voyages:'voyages',voyage:'voyages','unités':'unités','unité':'unités',unites:'unités','surface gps':'',surface:'',gps:'',ha:''};
+ const findM=n=>D.machines.find(m=>same(m.nom,n));
+ rows('Machines').forEach(r=>{const n=String(cel(r[0]));if(!n)return;const an=String(cel(r[1]));if(!an){warn.push(`Machines, ${n} : activité manquante, ignorée`);return}
+  const cp=String(cel(r[2])).toLowerCase(),compteur=cp in CPT?CPT[cp]:'h';if(!(cp in CPT))warn.push(`Machines, ${n} : comptage « ${cel(r[2])} » non reconnu, mis en heures`);
+  let m=findM(n);cnt('Machines',!m);const act=addAct(an);
+  if(!m){m={id:'m'+nid(),plan:[],nom:n.trim(),act,compteur,largeur:0,vmin:5,vmax:15,tarif:0,etat:'libre',lieu:hang,dernier:'—',cpt:0,qs:Q('Feux en état','Signalisation présente','Graissage fait','Propreté','Dégâts visibles'),ed:{},rq:'',resa:[]};m.ed=ED(m.qs);D.machines.push(m)}
+  Object.assign(m,{act,compteur});const t=numF(r[3]);if(t!=null)m.tarif=t;else if(!m.tarif)warn.push(`Machines, ${n} : pas de tarif`);
+  const w=numF(r[4]),v1=numF(r[5]),v2=numF(r[6]),c=numF(r[7]),ln=String(cel(r[8])),rq=String(cel(r[9]));
+  if(!compteur){m.largeur=w||m.largeur||0;if(!m.largeur)warn.push(`Machines, ${n} : surface GPS sans largeur de travail`)}else m.largeur=0;
+  if(v1!=null)m.vmin=v1;if(v2!=null)m.vmax=v2;if(c!=null)m.cpt=c;
+  if(ln){const l=D.lieux.find(x=>same(x.n,ln));if(l)m.lieu=l.n;else warn.push(`Machines, ${n} : lieu « ${ln} » absent de l'onglet Lieux, laissé à ${m.lieu||hang}`)}if(!m.lieu)m.lieu=hang;if(rq)m.rq=rq});
+ const eq={};rows('État des lieux').forEach(r=>{const n=String(cel(r[0])),q=String(cel(r[1]));if(!n||!q)return;const m=findM(n);if(!m){warn.push(`État des lieux : machine « ${n} » inconnue`);return}(eq[m.id]=eq[m.id]||[]).push(q)});
+ Object.entries(eq).forEach(([id,qs])=>{const m=D.machines.find(x=>x.id===id),old=Object.fromEntries(m.qs.map(x=>[x.q.toLowerCase(),x]));
+  m.qs=qs.map(q=>old[q.toLowerCase()]||{id:'q'+nid()+Math.floor(Math.random()*1e3),q});m.ed=Object.fromEntries(m.qs.map(x=>[x.id,m.ed[x.id]||{v:'ok',r:''}]));cnt('Questions d\'état des lieux',0);count['Questions d\'état des lieux'].n+=qs.length-1});
+ const pl={};rows('Entretiens').forEach(r=>{const n=String(cel(r[0])),t=String(cel(r[1])),ev=numF(r[2]),un=String(cel(r[3])).toLowerCase();if(!n||!t)return;const m=findM(n);if(!m){warn.push(`Entretiens : machine « ${n} » inconnue`);return}
+  if(!ev||ev<=0){warn.push(`Entretiens, ${n} / ${t} : intervalle manquant`);return}const u=/^j/.test(un)?'j':'cpt';if(u==='cpt'&&!m.compteur)warn.push(`Entretiens, ${n} / ${t} : pas de compteur sur cette machine, compté en jours`);
+  const p0=(m.plan||[]).find(p=>same(p.t,t)),p={id:p0?p0.id:'p'+nid(),t:t.trim(),every:ev,u:u==='cpt'&&m.compteur?'cpt':'j'};(pl[m.id]=pl[m.id]||[]).push(p);cnt('Entretiens programmés',!p0);
+  const d=dateF(r[4]),c=numF(r[5]);if(cel(r[4])!==''&&!d)warn.push(`Entretiens, ${n} / ${t} : date « ${cel(r[4])} » non reconnue`);
+  if(d&&!D.ents.some(e=>e.m===m.id&&e.pid===p.id&&e.d===d))D.ents.push({id:nid(),m:m.id,pid:p.id,t:p.t,d,u:'Import',cpt:c??undefined,cout:0,note:'Repris du fichier Excel'})});
+ Object.entries(pl).forEach(([id,p])=>{D.machines.find(x=>x.id===id).plan=p});
+ if(!Object.keys(count).length)return{err:'Aucune ligne à importer : le fichier est vide ou ce n\'est pas le bon fichier.'};
+ return{D,count,warn}}
+function bindProd(a){
+ const x=$('#xls');x&&(x.onchange=async()=>{const f=x.files[0];if(!f)return;$('#impres').innerHTML='<p class="hint">Lecture du fichier…</p>';
+  try{await loadXlsx();const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true});imp=buildImport(wb)}catch(e){imp={err:'Fichier illisible : '+(e.message||e)}}
+  $('#impres').innerHTML=impHTML();bindImp()});
+ const bindImp=()=>{$('#impno')&&($('#impno').onclick=()=>{imp=null;render()});
+  $('#impok')&&($('#impok').onclick=()=>{const me=S.me;S=imp.D;S.me=me;imp=null;save();render();toast('Import enregistré'+(pending.size?' : envoi en cours…':''))})};bindImp();
+ a.querySelectorAll('[data-em]').forEach(i=>i.onchange=()=>{const u=S.users.find(v=>v.n===i.dataset.em),v=i.value.trim();if(v&&!/^\S+@\S+\.\S+$/.test(v)){toast('Adresse e-mail incorrecte');return}if(v&&S.users.some(w=>w!==u&&same(w.email||'',v))){toast('Adresse déjà utilisée');return}u.email=v;save();toast('Adresse enregistrée')});
+ $('#notif')&&($('#notif').onchange=async()=>{const c=$('#notif');if(c.checked){c.disabled=true;let ok=false;try{ok=await vapidInit()}catch(e){}c.disabled=false;if(!ok){c.checked=false;toast('Activation impossible : relancez schema.sql dans Supabase');return}}S.notif=c.checked;save();if(S.notif)pushSub(false);toast(S.notif?'Notifications activées pour la CUMA':'Notifications désactivées')});
+ $('#open')&&($('#open').onchange=()=>{S.open=$('#open').checked;save();toast(S.open?'Inscriptions ouvertes : envoyez le lien':'Inscriptions fermées : les demandes passent par la validation')});
+ $('#ocopy')&&($('#ocopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#olink').value);toast('Lien copié')}catch(e){$('#olink').select()}});
+ $('#bak')&&($('#bak').onclick=()=>{const o={};for(const[k,j]of merged()){const[c,i]=splitK(k);(o[c]=o[c]||{})[i]=JSON.parse(j)}
+  const b=new Blob([JSON.stringify({app:'CDB',le:new Date().toISOString(),donnees:o},null,1)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=`CDB-sauvegarde-${TODAY}.json`;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)})}
+
+
+/* ---------- export Excel (.xlsx) ---------- */
+async function exportXlsx(from,to){try{await loadXlsx()}catch(e){toast('Export impossible sans réseau la première fois');return}
+ const d=s=>parse(s),rows=exportRows(from,to),cu=cumul(rows),rr=repRows(from,to,'ok'),all=repRows(from,to,'ok').concat(repRows(from,to,'attente')).sort((x,y)=>x.d<y.d?-1:1);
+ const wb=XLSX.utils.book_new(),add=(name,aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true});ws['!cols']=(w||[]).map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31))};
+ const per=`Du ${d(from).toLocaleDateString('fr-FR')} au ${d(to).toLocaleDateString('fr-FR')}`,r2=n=>Math.round(n*100)/100;
+ add('Cumul',[[per],['Matériel','Société','Nombre','Quantité','Unité','Montant (€)'],...cu.map(c=>[c.nom,c.u,c.n,r2(c.q),c.un,r2(c.mt)]),[],['Total','','','','',r2(rows.reduce((s,r)=>s+r.mt,0))]],[28,24,9,10,9,12]);
+ const det=['Date','Société','Adhérent','Activité','Matériel','Quantité','Unité','Tarif (€)','Montant (€)','Estimation GPS'],dl=r=>[d(r.d),r.soc,r.u,r.act,r.nom,r2(r.q),r.un,r.t,r2(r.mt),r.est!=null?r2(r.est):''];
+ add('Détail',[[per],det,...rows.map(dl)],[11,24,16,12,28,10,9,9,12,12]);
+ add('Remboursements',[[per],['Date','Société','Adhérent','Matériel','Description','Avances pièces (€)','Heures','Main d\'œuvre (€)','Total (€)'],...rr.filter(r=>r.tot>0).map(r=>[d(r.d),r.soc,r.u,r.nom,r.desc,r2(r.pc),r.h,r2(r.mo),r2(r.tot)])],[11,24,16,28,40,12,8,12,12]);
+ add('Achats',[[per],['Date','Fournisseur','N° BL','Montant (€)','Payé par','Matériel','Adhérent','N° facture','Statut réparation'],...all.flatMap(r=>r.pieces.map(p=>[d(r.d),p.f,p.nbl||'',r2(p.mt),p.par==='cuma'?'Compte CUMA':'Avance '+r.u,r.nom,r.u,p.fac||(p.par==='cuma'?'à rapprocher':''),r.st==='ok'?'validée':'en attente']))],[11,22,12,12,18,28,16,14,14]);
+ [...new Set(rows.map(r=>r.soc))].sort().forEach(s=>{const l=rows.filter(r=>r.soc===s),t=l.reduce((x,r)=>x+r.mt,0),rb=rr.filter(r=>r.soc===s&&r.tot>0);
+  add(s,[[s+' · '+per],det,...l.map(dl),[],['Total utilisations','','','','','','','',r2(t)],...(rb.length?[[],['Remboursements dus à la société'],...rb.map(r=>[d(r.d),r.u,r.nom,r.desc,'','','','',r2(r.tot)])]:[])],[11,24,16,12,28,10,9,9,12,12])});
+ XLSX.writeFile(wb,`CDB-facturation-${from}-au-${to}.xlsx`,{cellDates:true});toast('Fichier Excel téléchargé')}
+
+/* ---------- photos et bons de livraison : envoi au stockage de la CUMA ---------- */
+const FQ={db:null,n:0,busy:false};
+function fqDb(){return FQ.db||(FQ.db=new Promise((ok,ko)=>{const r=indexedDB.open(LSK+'files',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{keyPath:'path'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}))}
+const fqTx=async(mode,fn)=>{const db=await fqDb();return new Promise((ok,ko)=>{const t=db.transaction('q',mode),st=t.objectStore('q'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error)})};
+const safeName=n=>String(n||'fichier').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w.-]+/g,'_').slice(-60);
+function queueFiles(files,prefix){return [...(files||[])].map(f=>{const path=`${prefix}/${TODAY}/${nid()}-${safeName(f.name)}`;fqTx('readwrite',st=>st.put({path,f,type:f.type||''})).then(()=>{FQ.n++;netBar();pump()}).catch(()=>toast('Fichier non gardé sur le téléphone'));return path})}
+async function shrink(f){if(!/^image\//.test(f.type)||f.size<400e3)return f;try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+ return await new Promise(ok=>c.toBlob(b=>ok(b||f),'image/jpeg',.82))}catch(e){return f}}
+async function pump(){if(FQ.busy||!SB||!session||!navigator.onLine)return;FQ.busy=true;let fail=false;
+ try{const all=await fqTx('readonly',st=>st.getAll());FQ.n=all.length;
+  for(const it of all){const b=await shrink(it.f);const{error}=await SB.storage.from('cdb').upload(it.path,b,{upsert:true,contentType:b.type||it.type||'application/octet-stream'});
+   if(error){fail=true;break}await fqTx('readwrite',st=>st.delete(it.path));FQ.n--}}
+ catch(e){fail=true}finally{FQ.busy=false;netBar();if(fail)setTimeout(pump,30000)}}
+async function openFile(path){const w=window.open('','_blank');const{data,error}=SB?await SB.storage.from('cdb').createSignedUrl(path,600):{error:1};
+ if(error||!data){if(w)w.close();toast('Fichier pas encore disponible : il est peut-être encore sur le téléphone qui l\'a pris');return}if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-file]');if(!a)return;e.preventDefault();e.stopPropagation();openFile(a.dataset.file)},true);
+const blL=o=>(o.bl||[]).map((n,i)=>o.blf&&o.blf[i]?`<a href="#" data-file="${esc(o.blf[i])}">${esc(n)}</a>`:esc(n)).join(', ');
+const phL=m=>m.ph&&m.ph.p&&m.ph.p.length?`<p class="sub">Photos (${m.ph.dep?'départ':'retour'} du ${jour(m.ph.d)}, ${esc(m.ph.u)}) : ${m.ph.p.map((p,i)=>`<a href="#" data-file="${esc(p)}">photo ${i+1}</a>`).join(' · ')}</p>`:'';
+addEventListener('online',()=>pump());setTimeout(()=>fqTx('readonly',st=>st.count()).then(n=>{FQ.n=n||0;netBar();pump()}).catch(()=>{}),1500);
+
+/* ---------- parcelles RPG (IGN, API Carto) autour du trajet GPS ---------- */
+const inRing=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
+const inZ=(z,q)=>{if(z.x0!=null&&z.rings==null)return q.x>=z.x0-2&&q.x<=z.x1+2&&q.y>=z.y0-2&&q.y<=z.y1+2;const b=z.bb;if(q.x<b[0]||q.x>b[2]||q.y<b[1]||q.y>b[3])return false;let c=false;z.rings.forEach(r=>{if(inRing(r,q.x,q.y))c=!c});return c};
+async function loadRpg(f,m){if(!f.real||f.noTrk||f.lat0==null)return;const k=Math.cos(f.lat0*Math.PI/180),toLL=p=>[+(f.lon0+p.x/(111320*k)).toFixed(6),+(f.lat0+p.y/110540).toFixed(6)];
+ const w=f.track.filter((q,i)=>{if(!i)return false;const p=f.track[i-1],dt=q.t-p.t;if(!dt)return false;const v=Math.hypot(q.x-p.x,q.y-p.y)/dt*3.6;return v>=m.vmin&&v<=m.vmax});if(w.length<3)return;
+ const xs=w.map(p=>p.x),ys=w.map(p=>p.y),x0=Math.min(...xs)-30,x1=Math.max(...xs)+30,y0=Math.min(...ys)-30,y1=Math.max(...ys)+30;if(x1-x0>8000||y1-y0>8000)return;
+ const geom={type:'Polygon',coordinates:[[toLL({x:x0,y:y0}),toLL({x:x1,y:y0}),toLL({x:x1,y:y1}),toLL({x:x0,y:y1}),toLL({x:x0,y:y0})]]},yr=new Date().getFullYear();
+ for(const an of [yr-1,yr-2,yr-3]){try{const r=await fetch(`https://apicarto.ign.fr/api/rpg/v2?annee=${an}&geom=${encodeURIComponent(JSON.stringify(geom))}`);if(!r.ok)continue;const j=await r.json();if(!j.features||!j.features.length)continue;
+   f.rpg=j.features.map((ft,i)=>{const g=ft.geometry||{},polys=g.type==='MultiPolygon'?g.coordinates:g.type==='Polygon'?[g.coordinates]:[],rings=polys.flat().map(r=>r.map(([lo,la])=>({x:(lo-f.lon0)*111320*k,y:(la-f.lat0)*110540}))),pr=ft.properties||{};
+    const all=rings.flat(),bb=[Math.min(...all.map(p=>p.x)),Math.min(...all.map(p=>p.y)),Math.max(...all.map(p=>p.x)),Math.max(...all.map(p=>p.y))];
+    const ha=parseFloat(pr.surf_parc);return{nom:`Îlot ${pr.id_parcel||i+1}${pr.code_cultu?' ('+pr.code_cultu+')':''}`,rings,bb,ha:isNaN(ha)?null:ha}}).filter(z=>z.rings.length&&z.ha);
+   f.rpgAn=an;return}catch(e){f.rpgErr=true;return}}}
+
+/* ---------- inscription libre (lancement) ---------- */
+function joinOpen(a,u){const j=lg.j||(lg.j={acts:[],adm:[]});
+ a.innerHTML=`<h2>Inscription à la CUMA</h2><div class="card"><label for="jn">Nom et prénom (ex. Claire Dupont)</label><input id="jn" autocomplete="name" value="${esc(j.n||'')}">
+  <label for="js">Société (exploitation)</label><select id="js">${S.socs.map(x=>`<option ${x===j.soc?'selected':''}>${esc(x)}</option>`).join('')}<option value="+" ${j.soc==='+'||!S.socs.length?'selected':''}>Autre société…</option></select>
+  <input id="jsn" placeholder="Nom de la société (ex. GAEC des Prés)" ${j.soc==='+'||!S.socs.length?'':'hidden'} style="margin-top:8px" aria-label="Nom de la société" value="${esc(j.socN||'')}">
+  <label for="jc">Téléphone portable</label><input id="jc" type="tel" inputmode="tel" value="${esc(u.phone?telFr(u.phone):j.tel||'')}" ${u.phone?'readonly':''}>
+  ${u.email?`<p class="hint">Vous vous connecterez avec l'adresse ${esc(u.email)}.</p>`:''}</div>
+  <div class="card"><b>Mes activités</b><p class="hint">Cochez les activités pour lesquelles vous utilisez le matériel. Cochez aussi « J'en suis l'administrateur » si c'est vous qui gérez cette activité.</p>
+  ${S.acts.map((x,i)=>`<div class="qbox"><label class="tick"><input type="checkbox" class="ja" value="${esc(x)}" ${j.acts.includes(x)?'checked':''}><b>${esc(x)}</b></label><label class="tick" style="margin-left:28px"><input type="checkbox" class="jad" value="${esc(x)}" ${j.adm.includes(x)?'checked':''}>J'en suis l'administrateur</label></div>`).join('')}
+  <p class="hint">Plus tard, pour ajouter ou retirer une activité, il suffira de le demander à un administrateur.</p></div>
+  <button class="btn" id="jok">Valider mon inscription</button><button class="btn sec" id="jno">Retour</button>`;
+ const sync=()=>{j.n=$('#jn').value;j.soc=$('#js').value;j.socN=$('#jsn').value;j.tel=$('#jc').value;j.acts=[...a.querySelectorAll('.ja:checked')].map(c=>c.value);j.adm=[...a.querySelectorAll('.jad:checked')].map(c=>c.value)};
+ $('#js').onchange=()=>{$('#jsn').hidden=$('#js').value!=='+'};
+ a.querySelectorAll('.jad').forEach(c=>c.onchange=()=>{if(c.checked){const x=a.querySelector(`.ja[value="${CSS.escape(c.value)}"]`);if(x)x.checked=true}});
+ $('#jno').onclick=()=>{sync();lg.step='';render()};
+ $('#jok').onclick=async()=>{sync();const soc=j.soc==='+'?j.socN.trim():j.soc;
+  if(!j.n.trim()||!soc){toast('Indiquez votre nom et votre société');return}if(!j.acts.length){toast('Cochez au moins une activité');return}if(!u.email&&!j.tel.trim()){toast('Indiquez votre portable');return}
+  $('#jok').disabled=true;const{data,error}=await SB.rpc('cdb_join_open',{jn:j.n.trim(),jtel:j.tel.trim(),jsoc:soc,jacts:j.acts,jadm:j.adm});$('#jok').disabled=false;
+  if(error){toast(isNet(error)?'Pas de réseau : réessayez':'Erreur : '+error.message);return}if(data!=='ok'){toast(data);return}
+  lg={step:''};loaded=false;render();await load();toast('Bienvenue ! Votre inscription est enregistrée')}}
+
+/* ---------- notifications sur le téléphone (Web Push) ---------- */
+const b64u={enc:b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0))};
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+function notify(o){if(!SB||!session||!S.notif)return;try{SB.functions.invoke('notify',{body:o}).catch(()=>{})}catch(e){}}
+function notifHTML(){if(!S.notif||!S.me||lsGet('push')==='ok'||lsGet('push')==='no')return'';
+ if(!pushOk())return isIOS&&!standalone?`<div class="card"><b>Recevoir les notifications</b><p class="hint">Sur iPhone : touchez le bouton Partager puis « Sur l'écran d'accueil », puis ouvrez CDB depuis l'icône pour activer les notifications.</p><button class="lnk" id="pushno">Plus tard</button></div>`:'';
+ return `<div class="card"><b>Recevoir les notifications</b><p class="hint">Pour être prévenu quand le matériel que vous attendez est disponible, ou quand votre tour est décalé.</p><button class="btn" id="pushon">Activer sur ce téléphone</button><button class="lnk" id="pushno">Plus tard</button></div>`}
+async function pushSub(quiet){try{if(Notification.permission==='denied'){if(!quiet)toast('Notifications bloquées : autorisez-les pour ce site dans les réglages du navigateur');return}
+  const{data:pub}=await SB.rpc('cdb_vapid_pub');if(!pub){if(!quiet)toast('Les notifications ne sont pas encore activées par l\'administrateur');return}
+  if(Notification.permission!=='granted'&&(quiet||await Notification.requestPermission())!=='granted')return;
+  const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u.dec(pub)});
+  const{data}=await SB.rpc('cdb_push_sub',{s:sub.toJSON()});if(data){lsSet('push','ok');if(!quiet){toast('Notifications activées');render()}}}catch(e){if(!quiet)toast('Activation impossible sur ce téléphone')}}
+function bindNotif(){$('#pushon')&&($('#pushon').onclick=()=>pushSub(false));$('#pushno')&&($('#pushno').onclick=()=>{lsSet('push','no');render()})}
+async function vapidInit(){const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);
+ const pub=b64u.enc(await crypto.subtle.exportKey('raw',k.publicKey)),priv=(await crypto.subtle.exportKey('jwk',k.privateKey)).d;
+ const{data,error}=await SB.rpc('cdb_vapid_set',{pub,priv});return !error&&(data===true||(await SB.rpc('cdb_vapid_pub')).data)}
+
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2400)};
+const M=id=>S.machines.find(m=>m.id===id);
+const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+function due(m,p){const l=S.ents.filter(e=>e.m===m.id&&e.pid===p.id).sort((x,y)=>x.d<y.d?1:-1)[0];
+ if(!l)return{st:'na',txt:'Pas encore noté dans le carnet'};
+ if(p.u==='cpt'&&m.compteur){const r=(l.cpt||0)+p.every-(m.cpt||0),un=esc(m.compteur);return r<0?{st:'late',txt:`Dépassé de ${fr(-r,dec(m.compteur))} ${un}`,r}:{st:r<=p.every*.1?'soon':'ok',txt:`Dans ${fr(r,dec(m.compteur))} ${un} (à ${fr((l.cpt||0)+p.every,dec(m.compteur))} ${un})`,r}}
+ const r=dd(TODAY,add(l.d,p.every));return r<0?{st:'late',txt:`En retard de ${-r} jour${r<-1?'s':''}`,r}:{st:r<=30?'soon':'ok',txt:`Avant le ${jour(add(l.d,p.every))} (dans ${r} j)`,r}}
+const aFaire=m=>(m.plan||[]).map(p=>({p,...due(m,p)})).filter(x=>x.st==='late'||x.st==='soon');
+const every=(m,p)=>p.u==='cpt'&&m.compteur?`tous les ${fr(p.every,0)} ${esc(m.compteur)}`:`tous les ${p.every} jours`;
+const STC={late:'var(--bad)',soon:'var(--work)',ok:'var(--ok)',na:'var(--mute)'};
+const meU=()=>S.users.find(u=>u.n===S.me)||{};
+const isGen=()=>meU().role==='general';
+const canAct=act=>isGen()||(meU().role==='act'&&meU().acts.includes(act));
+const K=(x,n)=>x+'|'+n;
+const has=(x,n,act)=>(S.ins[K(x,n)]||[]).includes(act);
+const isMem=act=>socsOf(S.me).some(x=>has(x,S.me,act));
+const enAttente=act=>S.demandes.some(d=>socsOf(S.me).includes(d.soc)&&d.act===act);
+const mesDemandes=()=>S.demandes.filter(d=>canAct(d.act));
+const canal=()=>S.notif?'Notification envoyée à ':'Pensez à prévenir ';
+const CGU_V=1;
+const isAdmin=()=>isGen()||meU().role==='act';
+const myMachines=()=>S.machines.filter(m=>canAct(m.act));
+const fr=(n,d=1)=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const eur=n=>Number(n).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const unitOf=m=>m.compteur||'ha';
+const dec=u=>u==='h'||u==='ha'?1:0;
+const socsOf=n=>(S.users.find(u=>u.n===n)||{}).socs||[];
+const socOf=n=>socsOf(n)[0]||n;
+const roleTxt=u=>u.role==='general'?'Admin général':u.role==='act'?'Admin '+u.acts.join(', '):'Adhérent';
+let view={v:'list'},form={};
+
+/* ---------- planning : l'ordre d'inscription passe avant la date souhaitée ---------- */
+function planning(m){
+ let libre=m.etat==='pris'?(m.retour&&m.retour>TODAY?m.retour:add(TODAY,1)):TODAY;
+ return [...m.resa].sort((a,b)=>a.le<b.le?-1:a.le>b.le?1:a.id-b.id).map((r,i)=>{
+  const deb=r.souh&&r.souh>libre?r.souh:libre,fin=add(deb,r.j);libre=fin;return{...r,rang:i+1,deb,fin,retard:r.souh&&deb>r.souh}});
+}
+const premier=m=>planning(m)[0];
+
+/* ---------- trajet GPS simulé + parcelles RPG simulées ---------- */
+const PARCELLES=[{nom:'Les Grandes Terres',x0:-700,x1:-440,y0:400,y1:820},{nom:'Le Pré du Moulin',x0:-430,x1:-200,y0:400,y1:700}];
+const parcHa=p=>p.ha!=null?p.ha:(p.x1-p.x0)*(p.y1-p.y0)/10000;
+function simTrack(width){
+ const pts=[];let t=0,x=0,y=0;const step=(nx,ny,kmh)=>{const d=Math.hypot(nx-x,ny-y),n=Math.max(1,Math.round(d/(kmh/3.6)/20));for(let i=1;i<=n;i++){t+=d/n/(kmh/3.6);pts.push({x:x+(nx-x)*i/n,y:y+(ny-y)*i/n,t})}x=nx;y=ny};
+ const wait=s=>{t+=s;pts.push({x,y,t})};
+ pts.push({x,y,t});wait(1800);step(-700,400,25);
+ const W=width||6,L=420,N=Math.round(260/W);
+ for(let i=0;i<N;i++){const px=-700+i*W;step(px,i%2?400:400+L,8);if(i<N-1)step(px+W,i%2?400:400+L,4)}
+ wait(5400);step(-200,250,25);step(0,0,25);wait(3600);return pts;
+}
+function calc(pts,a,b,width,vmin,vmax){let work=0,road=0;const inP={};for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];if(q.t<a||p.t>b)continue;const d=Math.hypot(q.x-p.x,q.y-p.y),dt=q.t-p.t;if(!dt)continue;const v=d/dt*3.6;
+ if(v>=vmin&&v<=vmax){work+=d;const P=PZ().find(z=>inZ(z,q));if(P)inP[P.nom]=(inP[P.nom]||0)+d}else if(v>vmax)road+=d}
+ const parcs=PZ().filter(p=>(inP[p.nom]||0)*width/10000>parcHa(p)*0.2).map(p=>({...p,ha:parcHa(p),cov:Math.min(1,inP[p.nom]*width/10000/parcHa(p))}));
+ return{ha:work*width*0.95/10000,work,road,parcs}}
+const hhmm=(s,base)=>new Date(base+s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+function drawTrack(){
+ const s=$('#trk');if(!s)return;const W=s.clientWidth,H=s.clientHeight,pts=form.track,a=form.a,b=form.b,m=M(view.id);
+ const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),mx=Math.min(...xs)-60,Mx=Math.max(...xs)+60,my=Math.min(...ys)-60,My=Math.max(...ys)+60;
+ const k=Math.min(W/(Mx-mx),H/(My-my)),ox=(W-(Mx-mx)*k)/2,oy=(H-(My-my)*k)/2,P=p=>[(p.x-mx)*k+ox,H-((p.y-my)*k+oy)];
+ let g=PZ().map(z=>`<path d="${z.rings.map(r=>r.map((pt,i)=>(i?'L':'M')+P(pt).map(v=>v.toFixed(1)).join(' ')).join('')+'Z').join('')}" fill="var(--ok)" fill-opacity=".08" stroke="var(--ok)" stroke-dasharray="5 4" stroke-width="1.5"/>`).join('');
+ for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i],dt=q.t-p.t;if(!dt)continue;const v=Math.hypot(q.x-p.x,q.y-p.y)/dt*3.6,inW=q.t>=a&&p.t<=b,[x1,y1]=P(p),[x2,y2]=P(q),work=v>=m.vmin&&v<=m.vmax;
+  const c=!inW?'var(--line)':work?'var(--work)':v>m.vmax?'var(--mute)':'var(--line)';g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${work&&inW?Math.max(1.5,form.width*k*.9):2.5}" stroke-linecap="round"/>`}
+ const h=P({x:0,y:0}),pa=P(pts.find(p=>p.t>=a)||pts[0]),pb=P([...pts].reverse().find(p=>p.t<=b)||pts.at(-1));
+ s.innerHTML=`${g}<rect x="${h[0]-9}" y="${h[1]-9}" width="18" height="18" rx="3" fill="var(--deep)"/><text x="${h[0]>W-70?h[0]-14:h[0]+14}" y="${h[1]+5}" text-anchor="${h[0]>W-70?'end':'start'}" font-size="13" fill="var(--ink)">Départ</text>
+ <circle cx="${pa[0]}" cy="${pa[1]}" r="8" fill="var(--ok)" stroke="#fff" stroke-width="2"/><circle cx="${pb[0]}" cy="${pb[1]}" r="8" fill="var(--bad)" stroke="#fff" stroke-width="2"/>`;
+}
+const trkRO=new ResizeObserver(drawTrack);
+const PZ=()=>form.rpg||[];
+/* ---------- vrai GPS du téléphone  ---------- */
+const GKEY='cdb-gps';
+let G=null;try{G=JSON.parse(localStorage.getItem(GKEY))}catch(e){}
+let gWatch=null,gLock=null,gInfo={acc:null,err:''},gTick=null;
+const gSave=()=>{try{G?localStorage.setItem(GKEY,JSON.stringify(G)):localStorage.removeItem(GKEY)}catch(e){}};
+const gDist=pts=>pts.reduce((s,p,i)=>i?s+Math.hypot(p.x-pts[i-1].x,p.y-pts[i-1].y):0,0);
+async function gWake(){try{if('wakeLock' in navigator&&!gLock&&document.visibilityState==='visible'){gLock=await navigator.wakeLock.request('screen');gLock.addEventListener('release',()=>{gLock=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(gWatch!==null&&document.visibilityState==='visible')gWake()});
+function gBar(){const b=$('#gbar');if(!G||G.sim){b.hidden=true;return}b.hidden=false;
+ const mn=Math.floor((Date.now()-G.start)/60000),m=M(G.m);b.classList.toggle('err',!!gInfo.err);
+ b.innerHTML=gInfo.err?`<b>GPS : ${esc(gInfo.err)}</b>`:`<b><span class="dot"></span>Enregistrement GPS · ${esc(m?m.nom:'')}</b>${mn} min · ${G.pts.length} points · ${fr(gDist(G.pts)/1000,2)} km${gInfo.acc!=null?' · précision '+Math.round(gInfo.acc)+' m':' · recherche du signal…'}<br><span class="sub">Gardez l'appli ouverte et l'écran allumé${gLock?' (écran maintenu allumé)':''}.</span>`}
+function gPos(p){const c=p.coords;gInfo.acc=c.accuracy;gInfo.err='';if(!G||G.sim)return;
+ if(c.accuracy>35){gBar();return}
+ if(G.lat0==null){G.lat0=c.latitude;G.lon0=c.longitude}
+ const x=(c.longitude-G.lon0)*111320*Math.cos(G.lat0*Math.PI/180),y=(c.latitude-G.lat0)*110540,t=Math.max(0,(p.timestamp-G.start)/1000),L=G.pts.at(-1);
+ if(L){const d=Math.hypot(x-L.x,y-L.y),dt=t-L.t;if(dt<2||(d<Math.max(4,c.accuracy*.6)&&dt<30)){gBar();return}}
+ G.pts.push({x:+x.toFixed(1),y:+y.toFixed(1),t:+t.toFixed(1)});gSave();gBar()}
+function gErr(e){gInfo.err=e.code===1?"accès à la position refusé. Autorisez la localisation pour ce site dans les réglages du navigateur, puis rechargez la page.":e.code===2?'position introuvable pour l\'instant (allez à l\'extérieur).':'signal GPS lent, on continue d\'essayer…';gBar()}
+function gRun(){if(!navigator.geolocation){gInfo.err='ce navigateur ne donne pas accès au GPS.';gBar();return}
+ if(gWatch===null)gWatch=navigator.geolocation.watchPosition(gPos,gErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+ gWake();clearInterval(gTick);gTick=setInterval(gBar,15000);gBar()}
+function gPause(){if(gWatch!==null)navigator.geolocation.clearWatch(gWatch);gWatch=null;clearInterval(gTick);if(gLock){gLock.release().catch(()=>{});gLock=null}$('#gbar').hidden=true}
+function gStart(mid,sim){G={m:mid,start:Date.now(),pts:[],sim:!!sim};gSave();if(!sim)gRun()}
+function gEnd(){gPause();G=null;gSave()}
+if(G&&!G.sim)gRun();
+
+/* ---------- export ---------- */
+function repRows(from,to,st){const ids=new Set(myMachines().map(m=>m.id));return S.reps.filter(r=>ids.has(r.m)&&r.st===st&&(!from||r.d>=from&&r.d<=to)).sort((a,b)=>a.d<b.d?-1:1).map(r=>{const pc=r.pieces.filter(p=>p.par==='moi').reduce((x,p)=>x+p.mt,0),pt=r.pieces.reduce((x,p)=>x+p.mt,0),mo=r.h*S.tauxRep;return{...r,nom:M(r.m).nom,pc,pt,mo,tot:pc+mo}})}
+function exportRows(from,to){const ids=new Set(myMachines().map(m=>m.id));return S.usages.filter(x=>ids.has(x.m)&&x.d>=from&&x.d<=to).sort((x,y)=>x.d<y.d?-1:1).map(x=>{const m=M(x.m);return{...x,soc:x.soc||socOf(x.u),nom:m.nom,act:m.act,t:m.tarif,mt:x.q*m.tarif}})}
+function cumul(rows){const o={};rows.forEach(r=>{const k=r.m+'|'+r.soc;(o[k]=o[k]||{nom:r.nom,u:r.soc,un:r.un,q:0,mt:0,n:0});o[k].q+=r.q;o[k].mt+=r.mt;o[k].n++});return Object.values(o).sort((a,b)=>a.nom.localeCompare(b.nom)||a.u.localeCompare(b.u))}
+
+/* ---------- écrans ---------- */
+const TABS=[['mat','Matériel'],['carte','Carte'],['plan','Planning'],['admin','Admin']];
+const tabsHTML=t=>`<div class="tabs">${TABS.filter(x=>x[0]!=='admin'||isAdmin()).map(([k,l])=>`<button class="${t===k?'on':''}" data-t="${k}">${l}</button>`).join('')}</div>`;
+function planRows(m){const p=planning(m),now=m.etat==='pris'?`<div class="slot cur"><b>${esc(m.pris)}</b> · en cours, retour prévu ${jour(m.retour&&m.retour>TODAY?m.retour:add(TODAY,1))}</div>`:'';
+ return now+(p.length?p.map(r=>`<div class="slot${r.u===S.me?' me':''}"><span class="rk">${r.rang}</span><span><b>${esc(r.u)}</b> · ${r.j} j · du ${jour(r.deb)} au ${jour(r.fin)}<br><span class="sub">${r.souh?'Souhaité le '+jour(r.souh)+(r.retard?' (décalé par une demande plus ancienne)':''):'Dès que possible'} · inscrit le ${jour(r.le)}</span></span></div>`).join(''):'<p class="hint">Aucune réservation.</p>')}
+const pbList=m=>m.qs.filter(x=>m.ed[x.id]&&m.ed[x.id].v==='pb').map(x=>esc(x.q)+(m.ed[x.id].r?` <i>(${esc(m.ed[x.id].r)})</i>`:''));
+
+const SUBS=[['valid','Validations'],['mat','Matériel'],['fact','Facturation'],['admin','Admin'],['adh','Adhérents']];
+function adminHTML(){
+ const VA=isGen()?S.acts:S.acts.filter(canAct);
+ const from=view.from||add(TODAY,-30),to=view.to||TODAY,rows=exportRows(from,to),cu=cumul(rows),tot=rows.reduce((s,r)=>s+r.mt,0);
+ let h=`<p class="demo">Connecté en ${esc(roleTxt(meU()))}${isGen()?' : vous gérez tout':' : vous gérez le matériel de vos activités'}.</p>
+ <div class="asec" data-sec="valid">${(()=>{const d=mesDemandes();return `<div class="card"><b>Inscriptions à valider${d.length?' ('+d.length+')':''}</b>${d.length?d.map(x=>{const u=S.users.find(v=>v.n===x.n)||{};return `<div class="chk"><span><b>${esc(x.soc)}</b> · ${esc(x.n)}<br><span class="sub">Activité ${esc(x.act)} · demandé le ${jour(x.le)}${S.users.find(v=>v.n===x.n)&&S.users.find(v=>v.n===x.n).socs.some(y=>(S.ins[K(y,x.n)]||[]).length)?'':' · nouvel adhérent'}</span></span><span><button class="mini okb" data-acc="${x.id}">Valider</button> <button class="mini" data-ref="${x.id}">Refuser</button></span></div>`}).join(''):'<p class="hint">Aucune demande en attente.</p>'}</div>`})()}
+ ${(()=>{const d=repRows(null,null,'attente');return `<div class="card"><b>Réparations à valider${d.length?' ('+d.length+')':''}</b>${d.length?d.map(r=>`<div class="qbox"><b>${esc(r.nom)}</b> · ${esc(r.u)} (${esc(r.soc)})<br><span class="sub">${jour(r.d)}</span><p style="margin:6px 0">${esc(r.desc)}</p><div class="sub">${r.pieces.map(p=>`${esc(p.f)} : ${eur(p.mt)} · ${p.par==='cuma'?'compte CUMA':'avancé par l\'adhérent'}${p.nbl?' · BL n° '+esc(p.nbl):''}${p.bl.length?' · '+blL(p):' · pas de BL'}`).join('<br>')}${r.h?`<br>Main d'œuvre : ${fr(r.h,1)} h × ${eur(S.tauxRep)} = ${eur(r.mo)}`:''}</div><div class="chk" style="border:0"><b>${r.tot?'À rembourser : '+eur(r.tot):'Rien à rembourser'}</b><span><button class="mini okb" data-rok="${r.id}">Valider</button> <button class="mini" data-rno="${r.id}">Refuser</button></span></div></div>`).join(''):'<p class="hint">Aucune réparation en attente.</p>'}</div>`})()}
+ </div><div class="asec" data-sec="fact">${(()=>{const ids=new Set(myMachines().map(m=>m.id)),l=S.reps.filter(r=>ids.has(r.m)&&r.st!=='refus').flatMap(r=>r.pieces.map((p,k)=>({r,p,k}))).filter(x=>x.p.par==='cuma'),att=l.filter(x=>!x.p.fac),ok=l.filter(x=>x.p.fac);
+  return `<div class="card"><b>Achats à rapprocher des factures${att.length?' ('+att.length+')':''}</b><p class="hint">Pièces prises sur le compte de la CUMA. Quand la facture du fournisseur arrive, saisissez son numéro.</p>${att.map(x=>`<div class="qbox"><div class="chk" style="border:0;padding:0"><span><b>${esc(x.p.f)}</b> · ${eur(x.p.mt)}<br><span class="sub">${jour(x.r.d)} · ${esc(M(x.r.m).nom)} · ${esc(x.r.u)}${x.p.nbl?' · BL n° '+esc(x.p.nbl):''}${x.p.bl.length?' · '+blL(x.p):' · pas de BL'}</span></span></div><div class="qx"><input id="fac${x.r.id}_${x.k}" placeholder="N° de facture" aria-label="Numéro de facture"><button class="mini okb" data-rap="${x.r.id}_${x.k}">Rapprocher</button></div></div>`).join('')||'<p class="hint">Tous les achats sont rapprochés.</p>'}
+  ${ok.length?`<details><summary>${ok.length} achat${ok.length>1?'s':''} déjà rapproché${ok.length>1?'s':''}</summary>${ok.map(x=>`<div class="hist">${esc(x.p.f)} · ${eur(x.p.mt)}${x.p.nbl?' · BL '+esc(x.p.nbl):''} → facture ${esc(x.p.fac)}</div>`).join('')}</details>`:''}</div>`})()}
+ <div class="card"><b>Export pour la facturation</b><div class="row"><div><label for="f1">Du</label><input type="date" id="f1" value="${from}"></div><div><label for="f2">Au</label><input type="date" id="f2" value="${to}"></div></div>
+ <h3 class="h3">Cumul par machine et par société</h3>
+ <div class="scroll"><table><thead><tr><th>Matériel</th><th>Société</th><th class="n">Total</th></tr></thead><tbody>${cu.map(c=>`<tr><td class="w">${esc(c.nom)}</td><td>${esc(c.u)}</td><td class="n">${eur(c.mt)}<br><span class="sub">${fr(c.q,1)} ${esc(c.un)} · ${c.n} fois</span></td></tr>`).join('')||'<tr><td colspan="3">Aucune utilisation sur la période.</td></tr>'}</tbody><tfoot><tr><td colspan="2">Total</td><td class="n">${eur(tot)}</td></tr></tfoot></table></div>
+ <details><summary>Détail des ${rows.length} utilisations</summary><div class="scroll"><table><thead><tr><th>Date</th><th>Adhérent</th><th>Matériel</th><th class="n">Montant</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(parse(r.d).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}))}</td><td>${esc(r.u)}<br><span class="sub">${esc(r.soc)}</span></td><td class="w">${esc(r.nom)}</td><td class="n">${eur(r.mt)}<br><span class="sub">${fr(r.q,1)} ${esc(r.un)}${r.est!=null?' (GPS '+fr(r.est,1)+')':''}</span></td></tr>`).join('')}</tbody></table></div></details>
+ ${(()=>{const rr=repRows(from,to,'ok');return `<h3 class="h3">Réparations validées : à rembourser aux adhérents</h3><div class="scroll"><table><thead><tr><th>Matériel</th><th>Société</th><th class="n">Montant</th></tr></thead><tbody>${rr.filter(r=>r.tot>0).map(r=>`<tr><td class="w">${esc(r.nom)}<br><span class="sub">${esc(parse(r.d).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}))} · ${esc(r.u)}</span></td><td>${esc(r.soc)}</td><td class="n">${eur(r.tot)}<br><span class="sub">${r.pc?'avances '+eur(r.pc):''}${r.pc&&r.h?' · ':''}${r.h?fr(r.h,1)+' h':''}</span></td></tr>`).join('')||'<tr><td colspan="3">Aucune réparation sur la période.</td></tr>'}</tbody><tfoot><tr><td colspan="2">Total à rembourser</td><td class="n">${eur(rr.reduce((x,r)=>x+r.tot,0))}</td></tr></tfoot></table></div>${isGen()?`<div class="row" style="margin-top:10px;align-items:end"><div><label for="tx">Taux horaire réparation (€/h)</label><input id="tx" type="number" step="0.5" inputmode="decimal" value="${S.tauxRep}"></div><div></div></div>`:''}`})()}
+ <button class="btn" id="xlsx">Télécharger le fichier Excel</button><button class="btn sec" id="copy">Copier pour Excel</button><p class="hint">Le fichier contient le cumul par machine et par société, le détail, les remboursements, les achats de pièces et un onglet par société.</p></div>
+ </div><div class="asec" data-sec="mat"><div class="card"><b>Matériel${isGen()?'':' de mes activités'}</b>${myMachines().map(m=>`<button class="chk rowbtn" data-edit="${esc(m.id)}"><span>${esc(m.nom)}<br><span class="sub">${esc(m.act)} · ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])} · ${m.qs.length} questions${m.compteur?'':` · ${m.vmin}–${m.vmax} km/h`}</span></span><span class="sub">Modifier ›</span></button>`).join('')}
+ <button class="btn sec" id="newm">Ajouter une machine</button></div>
+ ${(()=>{const l=myMachines().flatMap(m=>aFaire(m).map(x=>({m,...x}))).sort((x,y)=>(x.st==='late'?0:1)-(y.st==='late'?0:1));return `<div class="card"><b>Entretiens à prévoir${l.length?' ('+l.length+')':''}</b>${l.map(x=>`<button class="chk rowbtn" data-carnet="${esc(x.m.id)}"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${STC[x.st]};margin-right:6px"></span>${esc(x.m.nom)} · ${esc(x.p.t)}<br><span class="sub">${x.txt}</span></span><span class="sub">Carnet ›</span></button>`).join('')||'<p class="hint">Rien à prévoir pour l\'instant.</p>'}<p class="hint">Le carnet complet de chaque machine s'ouvre depuis sa fiche (onglet Matériel) ou ici.</p></div>`})()}</div>`;
+ if(isGen())h+=`<div class="asec" data-sec="admin"><div class="card"><b>Prévenir les adhérents</b><p class="hint">Les notifications automatiques (machine disponible, tour décalé, demande validée) arrivent dans une prochaine version. En attendant, l'appli indique qui prévenir.</p><label class="tick"><input type="checkbox" id="smson" ${S.smsOn?'checked':''}>Envoyer aussi un SMS</label><p class="hint">Pas encore actif : les SMS d'avertissement viendront avec les notifications. Le code de connexion arrive toujours par SMS.</p></div></div>`;
+ if(isGen())h+=`<div class="asec" data-sec="mat"><div class="card"><b>Lieux de dépôt</b><p class="hint">Le hangar de la CUMA est le point de référence : la carte est centrée dessus. Vérifiez que chaque position est la bonne.</p>${S.lieux.map((l,i)=>`<div class="qbox"><div class="row"><input data-ln="${i}" value="${esc(l.n)}" aria-label="Nom du lieu">${l.hangar?'<span class="cnt" style="white-space:nowrap">Hangar</span>':`<button class="x" data-lrm="${i}" aria-label="Retirer ${esc(l.n)}">✕</button>`}</div>
+ <div class="row" style="margin-top:8px"><input data-lc="${i}" value="${fmtC(l)}" inputmode="decimal" aria-label="Coordonnées de ${esc(l.n)}"><button class="mini" data-lgps="${i}">📍 Ici</button></div>${l.hangar?'':`<button class="mini" style="margin-top:8px" data-lh="${i}">Définir comme hangar</button>`}</div>`).join('')}
+ <label for="ln">Ajouter un lieu</label><input id="ln" placeholder="Nom (ex. Hangar de la mairie)"><div class="row" style="margin-top:8px"><input id="lc" placeholder="Latitude, longitude ou lien Google Maps" aria-label="Coordonnées du nouveau lieu"><button class="mini" id="lgps">📍 Ici</button></div><button class="mini big2" style="margin-top:8px" id="addl">Ajouter</button>
+ <p class="hint">« 📍 Ici » prend la position du téléphone : le plus simple est de le faire debout dans le hangar. Sinon, collez les coordonnées copiées dans Google Maps (appui long sur le point).</p></div></div>`;
+ if(isGen())h+=`<div class="asec" data-sec="mat"><div class="card"><b>Activités</b><p class="hint">Chaque machine appartient à une activité. Un admin d'activité gère les machines de ses activités.</p>${S.acts.map((a,i)=>`<div class="chk"><span>${esc(a)} <span class="sub">· ${S.machines.filter(m=>m.act===a).length} machine(s)</span></span><button class="mini" data-ract="${i}">Retirer</button></div>`).join('')}
+ <div class="row" style="margin-top:10px"><input id="na" placeholder="Nouvelle activité" aria-label="Nouvelle activité"><button class="mini big2" id="adda">Ajouter</button></div></div></div>`;
+ h+=`<div class="asec" data-sec="adh"><div class="card"><b>Adhérents et activités</b><p class="hint">Cochez les activités de chaque adhérent${isGen()?'':' (seulement les vôtres)'}. Un adhérent dans deux sociétés apparaît deux fois.</p>
+ <div class="scroll"><table class="grid"><thead><tr><th>Adhérent</th>${VA.map(x=>`<th class="c">${esc(x)}</th>`).join('')}</tr></thead><tbody>${S.socs.map(x=>`<tr class="grp"><td colspan="${VA.length+1}">${esc(x)}</td></tr>`+(S.users.filter(u=>u.socs.includes(x)).map(u=>`<tr><td class="nm">${esc(u.n)}${isGen()?`<button class="x" data-rmu="${esc(u.n)}|${esc(x)}" aria-label="Retirer ${esc(u.n)} de ${esc(x)}">✕</button>`:''}</td>${VA.map(y=>`<td class="c"><input type="checkbox" data-ia="${esc(x)}|${esc(u.n)}" value="${esc(y)}" ${has(x,u.n,y)?'checked':''} aria-label="${esc(u.n)}, ${esc(x)} : ${esc(y)}"></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${VA.length+1}" class="sub">Aucun adhérent</td></tr>`)).join('')}</tbody></table></div>
+ <label for="nu">Ajouter un adhérent</label><input id="nu" placeholder="Nom (ou nom existant pour une 2e société)" list="unames"><input id="nut" type="tel" inputmode="tel" placeholder="Téléphone portable" aria-label="Téléphone portable" style="margin-top:8px"><input id="nue" type="email" inputmode="email" placeholder="ou adresse e-mail" aria-label="Adresse e-mail" style="margin-top:8px"><datalist id="unames">${S.users.map(u=>`<option value="${esc(u.n)}">`).join('')}</datalist><div class="row" style="margin-top:8px"><select id="nus" aria-label="Société">${S.socs.map(x=>`<option>${esc(x)}</option>`).join('')}</select><button class="mini big2" id="addu">Ajouter</button></div></div></div>`;
+ if(isGen())h+=`<div class="asec" data-sec="admin"><div class="card"><b>Administrateurs</b><div class="scroll"><table><thead><tr><th>Nom</th><th>Rôle</th></tr></thead><tbody>${S.users.map((u,i)=>u.role?`<tr><td>${esc(u.n)}</td><td class="w"><select data-role="${i}" aria-label="Rôle de ${esc(u.n)}"><option value="">Retirer le rôle</option><option value="act" ${u.role==='act'?'selected':''}>Admin d'activité</option><option value="general" ${u.role==='general'?'selected':''}>Admin général</option></select>${u.role==='act'?`<div class="acts">${S.acts.map(a=>`<label class="tick"><input type="checkbox" data-ua="${i}" value="${esc(a)}" ${u.acts.includes(a)?'checked':''}>${esc(a)}</label>`).join('')}</div>`:''}</td></tr>`:'').join('')}</tbody></table></div>
+ <div class="row" style="margin-top:10px"><select id="na2" aria-label="Adhérent à nommer">${S.users.filter(u=>!u.role).map(u=>`<option>${esc(u.n)}</option>`).join('')}</select><button class="mini big2" id="adda2">Nommer admin</button></div></div>
+ </div><div class="asec" data-sec="adh"><div class="card"><b>Activités par société</b><p class="hint">Nombre d'adhérents de chaque société inscrits à chaque activité.</p>
+ <div class="scroll"><table class="grid"><thead><tr><th>Société</th>${S.acts.map(x=>`<th class="c">${esc(x)}</th>`).join('')}<th></th></tr></thead><tbody>${S.socs.map((x,i)=>`<tr><td>${esc(x)}</td>${S.acts.map(y=>{const n=S.users.filter(u=>u.socs.includes(x)&&has(x,u.n,y)).length;return `<td class="c">${n?`<span class="cnt">${n}</span>`:'<span class="sub">–</span>'}</td>`}).join('')}<td><button class="x" data-rsoc="${i}" aria-label="Retirer ${esc(x)}">✕</button></td></tr>`).join('')}</tbody></table></div>
+ <div class="row" style="margin-top:10px"><input id="ns" placeholder="Nouvelle société" aria-label="Nouvelle société"><button class="mini big2" id="adds">Ajouter</button></div></div></div>`;
+ if(isGen())h+=prodAdminHTML();
+ const cur=view.sub||'valid',nv=mesDemandes().length+repRows(null,null,'attente').length,na=myMachines().reduce((s,m)=>s+aFaire(m).length,0);
+ const nav=`<div class="subnav">${SUBS.filter(([k])=>h.includes('data-sec="'+k+'"')).map(([k,l])=>`<button class="${k===cur?'on':''}" data-sub="${k}">${l}${k==='valid'&&nv?` <span class="cnt">${nv}</span>`:k==='mat'&&na?` <span class="cnt">${na}</span>`:''}</button>`).join('')}</div>`;
+ h=h.replace(/<div class="asec" data-sec="(\w+)">/g,(m,k)=>k===cur?m:m.replace('">','" hidden>'));
+ return nav+h;
+}
+function bindAdmin(a){
+ a.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{view={...view,sub:b.dataset.sub};render();scrollTo(0,0)});
+ const gps=(cb)=>{if(!navigator.geolocation){toast('Position indisponible sur cet appareil');return}toast('Recherche de la position…');navigator.geolocation.getCurrentPosition(p=>cb({lat:+p.coords.latitude.toFixed(5),lon:+p.coords.longitude.toFixed(5)}),()=>toast('Position refusée ou indisponible ici. Collez les coordonnées.'),{enableHighAccuracy:true,timeout:15000})};
+ a.querySelectorAll('[data-ln]').forEach(e=>e.onchange=()=>{const l=S.lieux[e.dataset.ln],n=e.value.trim();if(!n||S.lieux.some(x=>x!==l&&x.n===n)){toast('Nom vide ou déjà utilisé');render();return}S.machines.forEach(m=>{if(m.lieu===l.n)m.lieu=n});l.n=n;save();render();toast('Lieu renommé')});
+ a.querySelectorAll('[data-lc]').forEach(e=>e.onchange=()=>{const c=coordsOf(e.value);if(!c){toast('Coordonnées non reconnues');render();return}Object.assign(S.lieux[e.dataset.lc],c);save();render();toast('Position enregistrée')});
+ a.querySelectorAll('[data-lgps]').forEach(b=>b.onclick=()=>gps(c=>{Object.assign(S.lieux[b.dataset.lgps],c);save();render();toast('Position enregistrée')}));
+ a.querySelectorAll('[data-lh]').forEach(b=>b.onclick=()=>{S.lieux.forEach((l,i)=>l.hangar=i==b.dataset.lh);save();render();toast('Hangar défini')});
+ a.querySelectorAll('[data-lrm]').forEach(b=>b.onclick=()=>{const l=S.lieux[b.dataset.lrm],n=S.machines.filter(m=>m.lieu===l.n).length;if(n){toast(`${n} machine(s) à cet endroit : déplacez-les d'abord`);return}S.lieux.splice(b.dataset.lrm,1);save();render();toast('Lieu retiré')});
+ $('#lgps')&&($('#lgps').onclick=()=>gps(c=>{$('#lc').value=fmtC(c)}));
+ $('#addl')&&($('#addl').onclick=()=>{const n=$('#ln').value.trim(),c=coordsOf($('#lc').value);if(!n||S.lieux.some(x=>x.n===n)){toast('Donnez un nom nouveau au lieu');return}if(!c){toast('Coordonnées non reconnues');return}S.lieux.push({n,...c,hangar:false});save();render();toast('Lieu ajouté')});
+ const from=view.from||add(TODAY,-30),to=view.to||TODAY;
+ const per=()=>{view={v:'list',tab:'admin',sub:'fact',from:$('#f1').value||from,to:$('#f2').value||to};render()};$('#f1').onchange=per;$('#f2').onchange=per;
+ $('#xlsx').onclick=()=>exportXlsx(from,to);
+ $('#copy').onclick=async()=>{const rows=exportRows(from,to),cu=cumul(rows),f=n=>fr(n,2);
+  const tsv=[`Cumul du ${parse(from).toLocaleDateString('fr-FR')} au ${parse(to).toLocaleDateString('fr-FR')}`,'Matériel\tSociété\tNombre\tQuantité\tUnité\tMontant (€)',...cu.map(c=>[c.nom,c.u,c.n,f(c.q),c.un,f(c.mt)].join('\t')),'',
+   'Détail','Date\tSociété\tAdhérent\tActivité\tMatériel\tQuantité\tUnité\tTarif (€)\tMontant (€)\tEstimation GPS',...rows.map(r=>[parse(r.d).toLocaleDateString('fr-FR'),r.soc,r.u,r.act,r.nom,f(r.q),r.un,f(r.t),f(r.mt),r.est!=null?f(r.est):''].join('\t')),'','Réparations à rembourser aux adhérents','Date\tSociété\tAdhérent\tMatériel\tDescription\tAvances pièces (€)\tHeures\tMain d\'œuvre (€)\tTotal (€)',...repRows(from,to,'ok').filter(r=>r.tot>0).map(r=>[parse(r.d).toLocaleDateString('fr-FR'),r.soc,r.u,r.nom,r.desc,f(r.pc),f(r.h),f(r.mo),f(r.tot)].join('\t')),'','Achats de pièces','Date\tFournisseur\tN° BL\tMontant (€)\tPayé par\tMatériel\tAdhérent\tN° facture',...repRows(from,to,'ok').concat(repRows(from,to,'attente')).sort((x,y)=>x.d<y.d?-1:1).flatMap(r=>r.pieces.map(p=>[parse(r.d).toLocaleDateString('fr-FR'),p.f,p.nbl||'',f(p.mt),p.par==='cuma'?'Compte CUMA':'Avance '+r.u,r.nom,r.u,p.fac||(p.par==='cuma'?'à rapprocher':'')].join('\t')))].join('\n');
+  try{await navigator.clipboard.writeText(tsv);toast('Copié : collez dans Excel')}catch(e){toast('Copie refusée par le navigateur')}};
+ a.querySelectorAll('[data-carnet]').forEach(b=>b.onclick=()=>{view={v:'carnet',id:b.dataset.carnet,back:{v:'list',tab:'admin',sub:'mat'}};render();scrollTo(0,0)});
+ a.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{form=JSON.parse(JSON.stringify(M(b.dataset.edit)));view={v:'medit',id:b.dataset.edit};render()});
+ $('#newm').onclick=()=>{const act=S.acts.find(canAct)||S.acts[0];form={id:'',nom:'',act,compteur:'h',largeur:0,vmin:5,vmax:15,tarif:0,plan:[],qs:Q('Feux en état','Signalisation présente','Graissage fait','Propreté','Dégâts visibles')};view={v:'medit',id:''};render()};
+ a.querySelectorAll('[data-acc]').forEach(b=>b.onclick=()=>{const d=S.demandes.find(x=>x.id==b.dataset.acc);{if(!S.socs.includes(d.soc))S.socs.push(d.soc);const u=S.users.find(v=>v.n===d.n);if(u){delete u.attente;if(!u.socs.includes(d.soc))u.socs.push(d.soc)}}if(!has(d.soc,d.n,d.act))(S.ins[K(d.soc,d.n)]=S.ins[K(d.soc,d.n)]||[]).push(d.act);S.demandes=S.demandes.filter(x=>x!==d);save();render();notify({to:[d.n],title:'Inscription validée',body:'Vous pouvez réserver et prendre le matériel '+d.act+'.'});toast(d.n+' : inscription à '+d.act+' validée')});
+ a.querySelectorAll('[data-ref]').forEach(b=>b.onclick=()=>{const d=S.demandes.find(x=>x.id==b.dataset.ref);S.demandes=S.demandes.filter(x=>x!==d);const u=S.users.find(v=>v.n===d.n);if(u&&!u.socs.some(x=>(S.ins[K(x,u.n)]||[]).length)&&!S.demandes.some(x=>x.n===d.n))S.users=S.users.filter(v=>v!==u);save();render();toast('Demande refusée')});
+ a.querySelectorAll('[data-ia]').forEach(c=>c.onchange=()=>{const k=c.dataset.ia,l=S.ins[k]||[];S.ins[k]=c.checked?[...l,c.value]:l.filter(y=>y!==c.value);save();render()});
+ $('#addu').onclick=()=>{const n=$('#nu').value.trim(),x=$('#nus').value,t=$('#nut').value.trim();if(!n)return;const u=S.users.find(v=>v.n===n);if(u){if(u.socs.includes(x)){toast('Déjà dans cette société');return}u.socs.push(x)}else{const em=($('#nue').value||'').trim();if(!t&&!em){toast('Indiquez son portable ou son e-mail');return}if(em&&!/^\S+@\S+\.\S+$/.test(em)){toast('Adresse e-mail incorrecte');return}S.users.push({n,tel:t,email:em,socs:[x],role:'',acts:[]})}save();render();toast(n+' ajouté : cochez ses activités')};
+ a.querySelectorAll('[data-rok],[data-rno]').forEach(b=>b.onclick=()=>{const r=S.reps.find(x=>x.id==(b.dataset.rok||b.dataset.rno));r.st=b.dataset.rok?'ok':'refus';r.par=S.me;save();render();toast(b.dataset.rok?'Réparation validée':'Réparation refusée')});
+ a.querySelectorAll('[data-rap]').forEach(b=>b.onclick=()=>{const[id,k]=b.dataset.rap.split('_'),v=$('#fac'+b.dataset.rap).value.trim();if(!v){toast('Saisissez le numéro de facture');return}S.reps.find(r=>r.id==id).pieces[k].fac=v;save();render();toast('Achat rapproché de la facture '+v)});
+ $('#tx')&&($('#tx').onchange=()=>{const v=parseFloat($('#tx').value);if(v>=0){S.tauxRep=v;save();render()}});
+ if(!isGen())return;
+ bindProd(a);
+ $('#smson').onchange=()=>{S.smsOn=$('#smson').checked;save();toast(S.smsOn?'SMS activés':'Notifications seulement')};
+ a.querySelectorAll('[data-ract]').forEach(b=>b.onclick=()=>{const n=S.acts[b.dataset.ract];if(S.machines.some(m=>m.act===n)){toast('Des machines utilisent encore cette activité');return}S.acts.splice(b.dataset.ract,1);S.users.forEach(u=>u.acts=u.acts.filter(x=>x!==n));save();render()});
+ $('#adda').onclick=()=>{const n=$('#na').value.trim();if(!n||S.acts.includes(n))return;S.acts.push(n);save();render();toast('Activité ajoutée')};
+ $('#adds').onclick=()=>{const n=$('#ns').value.trim();if(!n||S.socs.includes(n))return;S.socs.push(n);save();render();toast('Société ajoutée')};
+ a.querySelectorAll('[data-rsoc]').forEach(b=>b.onclick=()=>{const n=S.socs[b.dataset.rsoc];if(S.users.some(u=>u.socs.includes(n))){toast('Retirez d\'abord ses adhérents');return}S.socs.splice(b.dataset.rsoc,1);save();render()});
+ a.querySelectorAll('[data-rmu]').forEach(b=>b.onclick=()=>{const[n,x]=b.dataset.rmu.split('|'),u=S.users.find(v=>v.n===n);if(n===S.me&&u.socs.length<=1){toast('Vous ne pouvez pas vous retirer vous-même');return}
+  if(u.socs.length<=1&&b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Retirer ?';return}u.socs=u.socs.filter(y=>y!==x);delete S.ins[K(x,n)];if(!u.socs.length)S.users=S.users.filter(v=>v!==u);save();render();toast(n+' retiré de '+x)});
+ a.querySelectorAll('[data-role]').forEach(s=>s.onchange=()=>{const u=S.users[s.dataset.role];if(u.role==='general'&&s.value!=='general'&&S.users.filter(x=>x.role==='general').length<=1){toast('Il faut au moins un admin général');s.value='general';return}u.role=s.value;if(!u.role)u.acts=[];save();render()});
+ a.querySelectorAll('[data-ua]').forEach(c=>c.onchange=()=>{const u=S.users[c.dataset.ua];u.acts=c.checked?[...u.acts,c.value]:u.acts.filter(x=>x!==c.value);save()});
+ $('#adda2').onclick=()=>{const u=S.users.find(v=>v.n===$('#na2').value);if(!u)return;u.role='act';save();render();toast(u.n+' est admin d\'activité : cochez ses activités')};
+}
+function meditHTML(){const f=form,acts=S.acts.filter(canAct);
+ return `<h2>${f.id?'Modifier la machine':'Nouvelle machine'}</h2><div class="card"><label for="mn">Nom</label><input id="mn" value="${esc(f.nom)}" placeholder="ex. Faucheuse 3,2 m">
+ <div class="row"><div><label for="ma">Activité</label><select id="ma">${acts.map(a=>`<option ${a===f.act?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
+ <div><label for="mc">Comptage</label><select id="mc"><option value="h" ${f.compteur==='h'?'selected':''}>Heures</option><option value="voyages" ${f.compteur==='voyages'?'selected':''}>Voyages</option><option value="unités" ${f.compteur==='unités'?'selected':''}>Unités (compteur relevé)</option><option value="" ${!f.compteur?'selected':''}>Surface GPS</option></select></div></div>
+ <div class="row"><div><label for="mt">Tarif (€/${esc(UNIT[unitOf(f)])})</label><input id="mt" type="number" step="0.1" inputmode="decimal" value="${f.tarif}"></div><div ${f.compteur?'hidden':''} id="lw"><label for="ml">Largeur (m)</label><input id="ml" type="number" step="0.1" inputmode="decimal" value="${f.largeur||''}"></div></div>
+ <div id="vw" ${f.compteur?'hidden':''}><label>Vitesse de travail retenue (km/h)</label><div class="row"><input id="v1" type="number" step="0.5" inputmode="decimal" value="${f.vmin}" aria-label="Vitesse minimum"><input id="v2" type="number" step="0.5" inputmode="decimal" value="${f.vmax}" aria-label="Vitesse maximum"></div><p class="hint">En dessous : arrêt ou manœuvre. Au-dessus : route. Par défaut 5 à 15 km/h.</p></div></div>
+ <div class="card"><b>Fiche d'état des lieux</b><p class="hint">Chaque question se répond par Bon ou Problème, avec un commentaire libre. Les photos s'ajoutent en fin de formulaire.</p>
+ <div id="qs">${f.qs.map((x,i)=>`<div class="qrow"><input value="${esc(x.q)}" data-q="${i}" aria-label="Question ${i+1}"><button class="mini" data-up="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button class="mini" data-qd="${i}" aria-label="Supprimer">✕</button></div>`).join('')}</div>
+ <div class="row" style="margin-top:10px"><input id="nq" placeholder="ex. Volet arrière présent" aria-label="Nouvelle question"><button class="mini big2" id="addq">Ajouter</button></div>
+ ${f.id?'':`<label for="cp">Ou copier la fiche d'une autre machine</label><select id="cp"><option value="">—</option>${S.machines.map(m=>`<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('')}</select>`}</div>
+ <div class="card" id="plan"><b>Entretiens programmés</b><p class="hint">L'appli prévient quand un entretien approche (10 % de l'intervalle, ou 30 jours) ou est dépassé.</p>
+ ${(f.plan||[]).map((p,i)=>`<div class="qbox"><input value="${esc(p.t)}" data-pt="${i}" aria-label="Entretien ${i+1}"><div class="row" style="margin-top:8px;align-items:center"><span class="sub" style="flex:none">tous les</span><input type="number" min="1" inputmode="numeric" value="${p.every}" data-pe="${i}" aria-label="Intervalle"><select data-pu="${i}" aria-label="Unité">${f.compteur?`<option value="cpt" ${p.u==='cpt'?'selected':''}>${esc(f.compteur)}</option>`:''}<option value="j" ${p.u!=='cpt'||!f.compteur?'selected':''}>jours</option></select><button class="mini" data-pd="${i}" aria-label="Supprimer">✕</button></div></div>`).join('')}
+ <button class="btn sec" id="padd2">Ajouter un entretien programmé</button></div>
+ <button class="btn" id="ok">Enregistrer</button>${f.id&&isGen()?'<button class="btn sec" id="del">Supprimer la machine</button>':''}<button class="btn sec" id="cancel">Annuler</button>`}
+function bindMedit(){
+ const f=form,sync=()=>{f.nom=$('#mn').value;f.act=$('#ma').value;f.compteur=$('#mc').value;f.tarif=parseFloat($('#mt').value)||0;f.largeur=parseFloat($('#ml').value)||0;f.vmin=parseFloat($('#v1').value);f.vmax=parseFloat($('#v2').value);document.querySelectorAll('[data-q]').forEach(i=>f.qs[i.dataset.q].q=i.value);f.plan=f.plan||[];document.querySelectorAll('[data-pt]').forEach(i=>{const p=f.plan[i.dataset.pt];p.t=i.value;p.every=parseInt($(`[data-pe="${i.dataset.pt}"]`).value)||p.every;p.u=$(`[data-pu="${i.dataset.pt}"]`).value})};
+ document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{sync();f.plan.splice(b.dataset.pd,1);render()});
+ $('#padd2').onclick=()=>{sync();f.plan.push({id:'p'+(nid()),t:'',every:f.compteur?250:365,u:f.compteur?'cpt':'j'});render();const l=document.querySelectorAll('[data-pt]');l[l.length-1].focus()};
+ $('#mc').onchange=()=>{sync();render()};
+ document.querySelectorAll('[data-qd]').forEach(b=>b.onclick=()=>{sync();f.qs.splice(b.dataset.qd,1);render()});
+ document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{sync();const i=+b.dataset.up;[f.qs[i-1],f.qs[i]]=[f.qs[i],f.qs[i-1]];render()});
+ $('#addq').onclick=()=>{sync();const q=$('#nq').value.trim();if(!q)return;f.qs.push({id:'q'+(nid()),q});render();$('#nq').focus()};
+ $('#cp')&&($('#cp').onchange=()=>{sync();const m=M($('#cp').value);if(m){f.qs=m.qs.map(x=>({id:'q'+(nid()),q:x.q}));render();toast('Fiche copiée')}});
+ $('#cancel').onclick=()=>{view={v:'list',tab:'admin',sub:'mat'};render()};
+ $('#del')&&($('#del').onclick=()=>{const b=$('#del');if(!b.dataset.c){b.dataset.c=1;b.textContent='Toucher encore pour confirmer la suppression';return}if(M(f.id).etat==='pris'){toast('Machine en cours d\'utilisation');return}S.machines=S.machines.filter(m=>m.id!==f.id);save();view={v:'list',tab:'admin'};render();toast('Machine supprimée')});
+ $('#ok').onclick=()=>{sync();if(!f.nom.trim()){toast('Indiquez un nom');return}if(!f.compteur&&!(f.largeur>0)){toast('Indiquez la largeur de travail');return}
+  if(!f.compteur&&!(f.vmin>=0&&f.vmax>f.vmin)){toast('Vitesse maximum plus grande que le minimum');return}if(!f.qs.length){toast('Ajoutez au moins une question');return}
+  f.qs=f.qs.filter(x=>x.q.trim());f.plan=(f.plan||[]).filter(p=>p.t.trim()).map(p=>({...p,t:p.t.trim(),u:f.compteur?p.u:'j'}));
+  if(f.id){const m=M(f.id);Object.assign(m,{nom:f.nom.trim(),act:f.act,compteur:f.compteur,tarif:f.tarif,largeur:f.compteur?0:f.largeur,vmin:f.vmin,vmax:f.vmax,qs:f.qs,plan:f.plan});f.qs.forEach(x=>{if(!m.ed[x.id])m.ed[x.id]={v:'ok',r:''}})}
+  else S.machines.push({id:'m'+(nid()),nom:f.nom.trim(),act:f.act,compteur:f.compteur,largeur:f.compteur?0:f.largeur,vmin:f.vmin||5,vmax:f.vmax||15,tarif:f.tarif,etat:'libre',lieu:hangar().n,dernier:'—',cpt:0,qs:f.qs,plan:f.plan,ed:ED(f.qs),rq:'',resa:[]});
+  save();view={v:'list',tab:'admin',sub:'mat'};render();toast('Machine enregistrée')};
+}
+
+function render(){
+ $('#who').textContent=S.me?S.me+' · quitter':session?'Se déconnecter':'Connexion';
+ const a=$('#app');
+ if((!S.me||meU().attente)&&view.v!=='join'){prodGate(a);return}
+ if(S.me&&(S.cgu||{})[S.me]!==CGU_V){
+  a.innerHTML=`<h2>Avant de commencer</h2><div class="card"><p>Pour utiliser CDB, l'appli de la Cuma de Breny, merci de lire et d'accepter les conditions d'utilisation et la politique de confidentialité.</p>
+  <b>L'essentiel</b><ul class="ess">
+   <li>Votre compte est personnel. Vous remplissez les états des lieux et les compteurs de façon sincère : ils servent à la facturation.</li>
+   <li><b>GPS</b> : la position n'est enregistrée que pendant une utilisation d'outil sans compteur, appli ouverte. Elle sert seulement à calculer la surface et à situer le matériel, jamais à contrôler vos horaires ou votre vitesse.</li>
+   <li>Le trajet détaillé est supprimé 2 mois après le retour. Les autres adhérents ne voient que le lieu de dépôt du matériel.</li>
+   <li>Vos utilisations, achats et réparations sont gardés 10 ans (comptabilité). Vos données ne sont ni vendues ni utilisées pour de la publicité.</li>
+   <li>Vous pouvez consulter, corriger ou faire effacer vos données depuis « Confidentialité et mes données ».</li></ul>
+  <details><summary>Lire les textes complets</summary><p class="hint">Texte complet en cours de validation par la CUMA : conditions d'utilisation (accès, engagements, facturation, responsabilité) et politique de confidentialité (données, finalités, destinataires, durées, droits, contact, CNIL).</p></details>
+  <label class="tick" style="margin-top:14px"><input type="checkbox" id="cg">J'ai lu et j'accepte les conditions d'utilisation et la politique de confidentialité</label>
+  <p class="hint">Projet à faire valider par la CUMA. Version ${CGU_V}.</p></div>
+  <button class="btn" id="cgok" disabled>Accepter et continuer</button><button class="btn sec" id="cgno">Refuser</button>`;
+  $('#cg').onchange=()=>{$('#cgok').disabled=!$('#cg').checked};
+  $('#cgok').onclick=()=>{S.cgu=S.cgu||{};S.cgu[S.me]=CGU_V;S.cguLe=S.cguLe||{};S.cguLe[S.me]=TODAY;save();render()};
+  $('#cgno').onclick=()=>{signOut();toast('Sans acceptation, l\'appli ne peut pas être utilisée')};return}
+ if(view.v==='data'){const mine={adherent:S.me,societes:socsOf(S.me),utilisations:S.usages.filter(x=>x.u===S.me),reservations:S.machines.flatMap(m=>m.resa.filter(r=>r.u===S.me).map(r=>({materiel:m.nom,...r}))),reparations:S.reps.filter(r=>r.u===S.me)};
+  a.innerHTML=`<h2>Confidentialité et mes données</h2><div class="card"><p>Conditions acceptées le ${jour((S.cguLe||{})[S.me]||TODAY)} (version ${CGU_V}).</p>
+  <p><b>Ce que la CUMA garde sur vous</b> : ${mine.utilisations.length} utilisation(s), ${mine.reservations.length} réservation(s), ${mine.reparations.length} réparation(s), votre nom, téléphone et société(s).</p>
+  <p class="hint">Trajets GPS détaillés supprimés 2 mois après chaque retour. Photos d'état des lieux gardées 1 an. Utilisations, achats et réparations gardés 10 ans pour la comptabilité.</p>
+  <button class="btn sec" id="dcopy">Copier mes données</button><button class="btn sec" id="ddel">Demander la suppression de mon compte</button>
+  <p class="hint">Contact pour vos données : [à compléter par la CUMA]. Vous pouvez aussi saisir la CNIL.</p></div><button class="btn sec" id="ret">Retour</button>`;
+  $('#ret').onclick=()=>{view={v:'list'};render()};
+  $('#dcopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(mine,null,2));toast('Vos données sont copiées')}catch(e){toast('Copie refusée par le navigateur')}};
+  $('#ddel').onclick=()=>{toast('Contactez l\'administrateur général : '+S.users.filter(u=>u.role==='general').map(u=>u.n).join(', '))};return}
+ if(view.v==='join'){a.innerHTML=`<h2>Demande d'inscription</h2><div class="card"><label for="jn">Nom et prénom</label><input id="jn" autocomplete="name">
+  <label for="js">Société</label><select id="js">${S.socs.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="+">Autre société…</option></select><input id="jsn" placeholder="Nom de la société" hidden style="margin-top:8px" aria-label="Nom de la nouvelle société">
+  <label for="jc">Téléphone portable</label><input id="jc" type="tel" inputmode="tel" autocomplete="tel" value="${esc(session&&session.user.phone?telFr(session.user.phone):'')}" ${session&&session.user.phone?'readonly':''}><p class="hint">${session&&session.user.email?'Facultatif. Vous vous connectez avec l\'adresse '+esc(session.user.email)+'.':'Pour recevoir le code de connexion par SMS.'}</p>
+  <div style="margin-top:14px"><b>Activités souhaitées</b></div><div class="acts">${S.acts.map(x=>`<label class="tick"><input type="checkbox" class="ja" value="${esc(x)}">${esc(x)}</label>`).join('')}</div>
+  <p class="hint">L'administrateur de chaque activité valide votre inscription. Vous pourrez réserver le matériel d'une activité dès qu'elle est validée.</p></div>
+  <button class="btn" id="ok">Envoyer la demande</button><button class="btn sec" id="cancel">Annuler</button>`;
+  $('#js').onchange=()=>{$('#jsn').hidden=$('#js').value!=='+'};$('#cancel').onclick=()=>{view={v:'list'};render()};
+  $('#ok').onclick=()=>{const n=$('#jn').value.trim(),acts=[...document.querySelectorAll('.ja:checked')].map(c=>c.value);let soc=$('#js').value;if(soc==='+')soc=$('#jsn').value.trim();
+   if(!n||!soc){toast('Indiquez votre nom et votre société');return}if(!acts.length){toast('Choisissez au moins une activité');return}if(!$('#jc').value.trim()&&!(session&&session.user.email)){toast('Indiquez votre téléphone portable');return}if(S.users.some(u=>u.n===n)){toast('Ce nom existe déjà');return}
+   S.users.push({n,tel:$('#jc').value.trim(),email:session&&session.user.email||'',socs:[soc],role:'',acts:[],attente:true});S.me=n;acts.forEach(x=>S.demandes.push({id:nid(),n,soc,act:x,le:TODAY}));save();view={v:'list'};render();notify({admins:acts,title:'Nouvelle demande d\'inscription',body:n+' ('+soc+') : '+acts.join(', ')});toast('Demande envoyée aux administrateurs')};return}
+ if(view.v==='medit'){a.innerHTML=meditHTML();bindMedit();return}
+ if(view.v==='list'){
+  const tab=view.tab==='admin'&&!isAdmin()?'mat':view.tab||'mat';let body='';
+  if(tab==='mat'){const card=m=>{const f=premier(m);return `<button class="card mach" data-id="${esc(m.id)}"><span class="ico">${ICON}</span><span><h3>${esc(m.nom)}</h3><span class="sub">${esc(m.lieu)} · dernier : ${esc(m.dernier)}${m.resa.length?` · ${m.resa.length} réservation${m.resa.length>1?'s':''}`:''}</span></span>${!isMem(m.act)?'<span class="pill off">Non inscrit</span>':''}${m.panne?'<span class="pill pb">En panne</span>':''}<span class="pill ${m.etat}" ${!isMem(m.act)||m.panne?'hidden':''}>${m.etat==='libre'?(f&&f.deb<=TODAY?(f.u===S.me?'Votre tour':'Réservé'):'Disponible'):'Chez '+esc(m.pris)}</span></button>`};
+   if(view.act){const ms=S.machines.filter(m=>m.act===view.act);body=`<button class="back" id="bk">‹ Toutes les activités</button><h2>${esc(view.act)}</h2>${isMem(view.act)?'':`<p class="warn">Vous n'êtes pas encore inscrit à cette activité.</p>`}`+(ms.map(card).join('')||'<p class="hint">Pas encore de matériel dans cette activité.</p>')}
+   else{const chez=S.machines.filter(m=>m.pris===S.me),cnt={};S.usages.filter(x=>x.u===S.me).forEach(x=>cnt[x.m]=(cnt[x.m]||0)+1);
+    const hab=S.machines.filter(m=>cnt[m.id]&&m.pris!==S.me&&isMem(m.act)).sort((a,b)=>cnt[b.id]-cnt[a.id]).slice(0,3);
+    const acts=S.acts.filter(x=>S.machines.some(m=>m.act===x)).sort((a,b)=>isMem(b)-isMem(a));
+    body=(chez.length?`<h3 class="h3s">Chez moi en ce moment</h3>`+chez.map(card).join(''):'')+
+    `<h3 class="h3s">Activités</h3><div class="acts-grid">${acts.map(x=>{const ms=S.machines.filter(m=>m.act===x),d=ms.filter(m=>m.etat==='libre').length;return `<button class="act-tile${isMem(x)?'':' off'}" data-act="${esc(x)}"><b>${esc(x)}</b><span class="sub">${ms.length} matériel${ms.length>1?'s':''} · ${d} dispo</span>${isMem(x)?'':'<span class="sub">Non inscrit</span>'}</button>`}).join('')}</div>`+
+    (hab.length?`<h3 class="h3s">Mon matériel habituel</h3>`+hab.map(card).join(''):'')}}
+  if(tab==='carte')body=`<div class="card"><div class="fig"><svg id="map"></svg></div><div class="legend"><span><i style="background:var(--ok)"></i>Disponible</span><span><i style="background:var(--work)"></i>En cours d'utilisation</span></div></div>`+S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b><div class="sub">${esc(m.lieu)} · ${m.etat==='libre'?'déposé par '+esc(m.dernier):'utilisé par '+esc(m.pris)}</div></div>`).join('');
+  if(tab==='plan'){const mes=S.machines.flatMap(m=>planning(m).filter(r=>r.u===S.me).map(r=>({...r,m})));
+   body=`<div class="card"><b>Mes réservations</b>${mes.length?mes.map(r=>`<div class="slot me"><span class="rk">${r.rang}</span><span><b>${esc(r.m.nom)}</b><br>${jour(r.deb)} → ${jour(r.fin)} (${r.j} j)</span><button class="mini" data-del="${esc(r.m.id)}:${r.id}">Annuler</button></div>`).join(''):'<p class="hint">Aucune. Ouvrez une machine pour réserver.</p>'}</div>`+
+   S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b>${planRows(m)}</div>`).join('')+`<p class="demo">Dates approximatives, calculées à partir du nombre de jours demandé par chacun.</p>`}
+  if(tab==='admin')body=adminHTML();
+  a.innerHTML=tabsHTML(tab)+notifHTML()+body+`<button class="lnk" id="mydata">Confidentialité et mes données</button>`;
+  bindNotif();a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{view={v:'list',tab:b.dataset.t};render()});
+  a.querySelectorAll('.mach').forEach(b=>b.onclick=()=>{view={v:'fiche',id:b.dataset.id,from:view.act};render()});
+  a.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{view={v:'list',tab:'mat',act:b.dataset.act};render();scrollTo(0,0)});
+  $('#bk')&&($('#bk').onclick=()=>{view={v:'list',tab:'mat'};render()});
+  a.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const[mid,rid]=b.dataset.del.split(':');const m=M(mid);m.resa=m.resa.filter(r=>r.id!=rid);save();render();toast('Réservation annulée')});
+  $('#mydata').onclick=()=>{view={v:'data'};render();scrollTo(0,0)};
+  if(tab==='carte'){const s=$('#map'),W=s.clientWidth,H=s.clientHeight,k=Math.min(W,H)/(2*Math.max(1600,1.25*Math.max(0,...Object.values(LX()).flat().map(Math.abs)))),cx=W/2,cy=H/2;
+   s.innerHTML=Object.entries(LX()).map(([n,[x,y]])=>{const here=S.machines.filter(m=>m.lieu===n);return `<circle cx="${cx+x*k}" cy="${cy-y*k}" r="${here.length?14:6}" fill="${here.some(m=>m.etat==='pris')?'var(--work)':here.length?'var(--ok)':'var(--line)'}"/><text x="${cx+x*k}" y="${cy-y*k+(here.length?30:22)}" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(n)}${here.length?' ('+here.length+')':''}</text>`}).join('')}
+  if(tab==='admin')bindAdmin(a);
+  return}
+ const m=M(view.id);
+ if(view.v==='fiche'){
+  const mine=m.etat==='pris'&&m.pris===S.me,f=premier(m),bloque=m.etat==='libre'&&f&&f.u!==S.me&&f.deb<=TODAY,dejaResa=m.resa.some(r=>r.u===S.me);
+  const hist=S.usages.filter(x=>x.m===m.id).sort((x,y)=>x.d<y.d?1:-1).slice(0,5),pbs=pbList(m);
+  a.innerHTML=`<h2>${esc(m.nom)}</h2><div class="card"><div class="sub">${esc(m.act)}${m.largeur?' · largeur '+m.largeur+' m':''} · ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])}</div>
+  <p><b>Lieu :</b> ${esc(m.lieu)}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
+  <p><b>Dernier état des lieux :</b> ${pbs.length?pbs.join(' ; '):'tout est bon'}${m.rq?`<br><i>« ${esc(m.rq)} »</i>`:''}</p>${phL(m)}</div>
+  ${m.panne?`<p class="warn"><b>En panne</b> depuis le ${jour(m.panne.d)} (${esc(m.panne.u)}) : ${esc(m.panne.t)}</p>`:''}
+  ${aFaire(m).filter(x=>x.st==='late').map(x=>`<p class="warn"><b>Entretien à faire :</b> ${esc(x.p.t)} · ${x.txt}</p>`).join('')}
+  <div class="card"><b>Planning prévisionnel</b>${planRows(m)}${dejaResa||!isMem(m.act)?'':`<button class="btn sec" id="resa">Réserver</button>`}</div>
+  ${!isMem(m.act)?(enAttente(m.act)?`<p class="warn">Votre demande d'inscription à l'activité ${esc(m.act)} attend la validation de son administrateur.</p>`:`<p class="warn">Pour réserver ou prendre ce matériel, il faut être inscrit à l'activité ${esc(m.act)}.</p><button class="btn" id="ask">Demander l'inscription à ${esc(m.act)}</button>`):m.etat==='libre'?(bloque?`<p class="warn">La demande de ${esc(f.u)} est antérieure à la vôtre et peut commencer aujourd'hui. Vous pouvez quand même prendre le matériel : l'appli vous demandera de le confirmer.</p>`:'')+`<button class="btn" id="take">Je prends ce matériel</button>`:mine?`<button class="btn" id="back">Je rends ce matériel</button>`:`<p class="hint">Actuellement chez ${esc(m.pris)}.</p>`}
+  ${isMem(m.act)?'<button class="btn sec" id="rep">Déclarer une panne ou une réparation</button>':''}
+  <div class="card" style="margin-top:12px"><b>Historique</b>${hist.map(h=>`<div class="hist">${esc(parse(h.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))} · ${esc(h.u)} · ${fr(h.q,dec(h.un))} ${esc(h.un)}</div>`).join('')||'<p class="hint">Pas encore d\'utilisation.</p>'}<button class="btn sec" id="carnet">Carnet d'entretien${aFaire(m).length?` <span class="cnt">${aFaire(m).length}</span>`:''}</button></div>
+  <button class="btn sec" id="ret">Retour</button>`;
+  $('#ret').onclick=()=>{view={v:'list',tab:'mat',act:view.from};render()};
+  $('#carnet').onclick=()=>{view={v:'carnet',id:m.id,back:{...view}};render();scrollTo(0,0)};
+  $('#ask')&&($('#ask').onclick=()=>{S.demandes.push({id:nid(),n:S.me,soc:socsOf(S.me)[0],act:m.act,le:TODAY});save();render();notify({admins:[m.act],title:'Inscription à valider',body:S.me+' demande à rejoindre '+m.act+'.'});toast('Demande envoyée à l\'administrateur '+m.act)});
+  $('#rep')&&($('#rep').onclick=()=>{form={desc:'',pieces:[{f:'',mt:'',nbl:'',par:'cuma',bl:[]}],h:'',panne:!!m.panne,fini:false};view={v:'rep',id:m.id};render()});
+  $('#resa')&&($('#resa').onclick=()=>{form={mode:'asap',souh:add(TODAY,7),j:1};view={v:'resa',id:m.id};render()});
+  const edCopy=()=>JSON.parse(JSON.stringify(m.ed));
+  $('#take')&&($('#take').onclick=()=>{form={ed:edCopy(),photos:{},rq:m.rq,cpt:m.cpt,lieu:m.lieu};view={v:'dep',id:m.id};render()});
+  $('#back')&&($('#back').onclick=()=>{form={ed:edCopy(),photos:{},rq:'',cpt:m.cpt,lieu:m.lieu,width:m.largeur,parc:false};if(!m.compteur){const real=G&&G.m===m.id;form.real=true;if(real&&G.pts.length>=2){gPause();form.track=G.pts.slice();form.base=G.start;form.lat0=G.lat0;form.lon0=G.lon0;const ff=form;loadRpg(ff,m).then(()=>{if(form===ff&&ff.rpg&&$('#ra'))$('#ra').dispatchEvent(new Event('input'))});if(form.track[0].t>0)form.track.unshift({...form.track[0],t:0})}else{if(real)gPause();form.noTrk=true;form.track=[{x:0,y:0,t:0},{x:0,y:0,t:60}];form.base=Date.now()}form.a=0;form.b=form.track.at(-1).t}view={v:'fin',id:m.id};render()});
+  return}
+ if(view.v==='carnet'){
+  const can=isMem(m.act)||canAct(m.act),fd=d=>esc(parse(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}));
+  const ev=[...S.ents.filter(e=>e.m===m.id).map(e=>({d:e.d,h:`<b>${esc(e.t)}</b> · ${esc(e.u)}${e.cpt!=null&&m.compteur?` · ${fr(e.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}${e.cout?' · '+eur(e.cout):''}${e.note?`<br><span class="sub">${esc(e.note)}</span>`:''}${e.bl&&e.bl.length?`<br><span class="sub">Pièce jointe : ${blL(e)}</span>`:''}`})),
+   ...S.reps.filter(r=>r.m===m.id).map(r=>{const pc=r.pieces.reduce((s,x)=>s+x.mt,0);return{d:r.d,h:`<b>Réparation</b> · ${esc(r.u)}${r.cpt!=null&&m.compteur?` · ${fr(r.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''} · ${eur(pc+r.h*S.tauxRep)}<br><span class="sub">${esc(r.desc)} · ${r.h?fr(r.h,2)+' h · ':''}${r.st==='ok'?'validée':r.st==='refus'?'refusée':'à valider'}${r.pieces.some(x=>x.nbl)?' · BL '+r.pieces.filter(x=>x.nbl).map(x=>esc(x.nbl)).join(', '):''}</span>`}})].sort((x,y)=>x.d<y.d?1:-1);
+  a.innerHTML=`<h2>Carnet d'entretien · ${esc(m.nom)}</h2>${m.compteur?`<p class="sub">Compteur actuel : ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}</p>`:''}
+  <div class="card"><b>Entretiens à prévoir</b>${(m.plan||[]).map(p=>{const x=due(m,p);return `<div class="hist"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${STC[x.st]};margin-right:6px"></span><b>${esc(p.t)}</b> <span class="sub">· ${every(m,p)}</span><br><span class="sub">${x.txt}</span></div>`}).join('')||'<p class="hint">Aucun entretien programmé. L\'admin peut en ajouter dans la fiche de la machine.</p>'}
+  <p class="hint">Quand un entretien approche ou est dépassé, l'admin ${esc(m.act)} reçoit une notification et l'alerte s'affiche sur la fiche de la machine.</p></div>
+  ${can?'<button class="btn" id="nent">Noter un entretien</button>':''}
+  <div class="card" style="margin-top:12px"><b>Historique des entretiens et réparations</b>${ev.map(e=>`<div class="hist">${fd(e.d)} · ${e.h}</div>`).join('')||'<p class="hint">Rien pour l\'instant.</p>'}</div>
+  ${canAct(m.act)?'<button class="btn sec" id="pl">Modifier les entretiens programmés</button>':''}<button class="btn sec" id="ret">Retour</button>`;
+  $('#ret').onclick=()=>{view=view.back||{v:'fiche',id:m.id};render()};
+  $('#pl')&&($('#pl').onclick=()=>{form=JSON.parse(JSON.stringify(m));form.plan=form.plan||[];view={v:'medit',id:m.id};render();setTimeout(()=>$('#plan')&&$('#plan').scrollIntoView(),0)});
+  $('#nent')&&($('#nent').onclick=()=>{form={pid:(aFaire(m)[0]||{p:{}}).p.id||((m.plan||[])[0]||{}).id||'',t:'',d:TODAY,cpt:m.cpt,cout:'',note:'',bl:[]};view={v:'ent',id:m.id,back:view.back};render();scrollTo(0,0)});
+  return}
+ if(view.v==='ent'){const f=form;
+  const sync=()=>{f.pid=$('#ep').value;f.t=$('#et')?$('#et').value:f.t;f.d=$('#edt').value;f.cpt=$('#ec')?$('#ec').value:f.cpt;f.cout=$('#eco').value;f.note=$('#en').value};
+  a.innerHTML=`<h2>Noter un entretien · ${esc(m.nom)}</h2><div class="card"><label for="ep">Entretien</label><select id="ep">${(m.plan||[]).map(p=>`<option value="${esc(p.id)}" ${p.id===f.pid?'selected':''}>${esc(p.t)}</option>`).join('')}<option value="" ${f.pid?'':'selected'}>Autre entretien</option></select>
+  ${f.pid?'':`<label for="et">Lequel ?</label><input id="et" value="${esc(f.t)}" placeholder="ex. Changement de courroie">`}
+  <div class="row"><div><label for="edt">Date</label><input id="edt" type="date" value="${esc(f.d)}"></div>${m.compteur?`<div><label for="ec">Compteur (${esc(m.compteur)})</label><input id="ec" type="number" step="0.1" inputmode="decimal" value="${esc(f.cpt)}"></div>`:''}</div>
+  <label for="eco">Coût des produits ou pièces (€, facultatif)</label><input id="eco" type="number" step="0.01" inputmode="decimal" value="${esc(f.cout)}" placeholder="0">
+  <label for="en">Remarque</label><textarea id="en" rows="2" placeholder="ex. Huile 15W40, filtre à huile changé">${esc(f.note)}</textarea>
+  <label class="cam wide" style="margin-top:10px"><input type="file" id="ebl" accept="image/*,application/pdf" multiple><span>${f.bl.length?'Joint : '+blL(f):'Joindre une photo ou un BL'}</span></label></div>
+  <p class="hint">Pour une panne ou des pièces à rembourser, utilisez plutôt « Déclarer une panne ou une réparation » : elle passe par la validation de l'admin.</p>
+  <button class="btn" id="ok">Enregistrer</button><button class="btn sec" id="cancel">Annuler</button>`;
+  $('#ep').onchange=()=>{sync();render()};
+  $('#ebl').onchange=()=>{sync();f.blF=[...$('#ebl').files];f.bl=f.blF.map(x=>x.name);render()};
+  $('#cancel').onclick=()=>{view={v:'carnet',id:m.id,back:view.back};render()};
+  $('#ok').onclick=()=>{sync();const p=(m.plan||[]).find(x=>x.id===f.pid),t=p?p.t:f.t.trim();if(!t){toast('Indiquez l\'entretien');$('#et').focus();return}
+   const c=m.compteur?parseFloat(f.cpt):undefined;if(m.compteur&&!(c>=0)){toast('Indiquez le compteur');return}
+   S.ents.push({id:nid(),m:m.id,pid:p?p.id:'',t,d:f.d||TODAY,u:S.me,cpt:c,cout:parseFloat(f.cout)||0,note:f.note.trim(),bl:f.bl,blf:queueFiles(f.blF||[],'bl')});if(c>(m.cpt||0))m.cpt=c;
+   save();view={v:'carnet',id:m.id,back:view.back};render();toast('Entretien noté dans le carnet')};
+  return}
+ if(view.v==='rep'){
+  const ms=socsOf(S.me).filter(x=>has(x,S.me,m.act)),f=form;
+  const sync=()=>{f.desc=$('#rd').value;f.h=$('#rh').value;f.pieces.forEach((p,k)=>{p.f=$('#pf'+k).value;p.mt=$('#pm'+k).value;p.nbl=$('#pn'+k).value;p.par=$('#pp'+k).value})};
+  a.innerHTML=`<h2>Panne ou réparation · ${esc(m.nom)}</h2>
+  <div class="card"><label for="rd">Qu'est-ce qui s'est passé ?</label><textarea id="rd" rows="3" placeholder="ex. Courroie cassée, remplacée">${esc(f.desc)}</textarea>
+  ${m.panne?`<label class="tick" style="margin-top:12px"><input type="checkbox" id="rfin" ${f.fini?'checked':''}>Réparation terminée, la machine est de nouveau utilisable</label>`:`<label class="tick" style="margin-top:12px"><input type="checkbox" id="rpan" ${f.panne?'checked':''}>La machine est immobilisée en attendant la réparation</label>`}</div>
+  <div class="card"><b>Pièces achetées</b>${f.pieces.map((p,k)=>`<div class="qbox"><div class="row"><div><label for="pf${k}">Fournisseur</label><input id="pf${k}" value="${esc(p.f)}"></div><div><label for="pm${k}">Montant TTC (€)</label><input id="pm${k}" type="number" step="0.01" inputmode="decimal" value="${esc(p.mt)}"></div></div>
+   <div class="row"><div><label for="pn${k}">N° de BL</label><input id="pn${k}" value="${esc(p.nbl)}"></div><div><label for="pp${k}">Payé par</label><select id="pp${k}"><option value="cuma" ${p.par==='cuma'?'selected':''}>Compte CUMA</option><option value="moi" ${p.par==='moi'?'selected':''}>Moi (avance)</option></select></div></div>
+   <label class="cam wide" style="margin-top:10px"><input type="file" data-bl="${k}" accept="image/*,application/pdf" multiple><span>${p.bl.length?'BL joint : '+blL(p):'Joindre le bon de livraison (photo ou PDF)'}</span></label>${f.pieces.length>1?`<button class="mini" data-pdel="${k}" style="margin-top:8px">Retirer cette pièce</button>`:''}</div>`).join('')}
+   <button class="btn sec" id="padd">Ajouter un autre achat</button></div>
+  <div class="card"><label for="rh">Heures passées à réparer, que je dois refacturer à la CUMA</label><input id="rh" type="number" step="0.25" min="0" inputmode="decimal" value="${esc(f.h)}" placeholder="0"><p class="hint">À ${eur(S.tauxRep)}/h, après validation par l'admin ${esc(m.act)}. Les pièces que vous avez avancées sont refacturées de la même façon. Les pièces prises sur le compte CUMA servent au rapprochement avec les factures.</p>
+  ${ms.length>1?`<label for="rs">Pour quelle société ?</label><select id="rs"><option value="">Choisir la société</option>${ms.map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:''}</div>
+  <button class="btn" id="ok">Envoyer à l'admin ${esc(m.act)}</button><button class="btn sec" id="cancel">Annuler</button>`;
+  a.querySelectorAll('[data-bl]').forEach(i=>i.onchange=()=>{sync();const P=f.pieces[i.dataset.bl];P.blF=[...i.files];P.blp=null;P.bl=P.blF.map(x=>x.name);render()});
+  a.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{sync();f.pieces.splice(b.dataset.pdel,1);render()});
+  $('#padd').onclick=()=>{sync();f.pieces.push({f:'',mt:'',nbl:'',par:'cuma',bl:[]});render()};
+  $('#rpan')&&($('#rpan').onchange=()=>{f.panne=$('#rpan').checked});$('#rfin')&&($('#rfin').onchange=()=>{f.fini=$('#rfin').checked});
+  $('#cancel').onclick=()=>{view={v:'fiche',id:m.id};render()};
+  $('#ok').onclick=()=>{sync();if(!f.desc.trim()){toast('Décrivez la panne ou la réparation');$('#rd').focus();return}
+   const pieces=f.pieces.filter(p=>p.f.trim()||parseFloat(p.mt)>0).map(p=>({f:p.f.trim()||'Fournisseur non précisé',mt:parseFloat(p.mt)||0,nbl:p.nbl.trim(),par:p.par,bl:p.bl,blf:p.blp=p.blp||queueFiles(p.blF||[],'bl'),fac:''}));
+   if(pieces.some(p=>!p.bl.length)&&b_ask()){return}
+   if($('#rs')&&!$('#rs').value){toast('Choisissez la société');return}
+   const h=Math.max(0,parseFloat(f.h)||0),soc=$('#rs')?$('#rs').value:(ms[0]||socOf(S.me));
+   if(pieces.length||h)S.reps.push({id:nid(),m:m.id,u:S.me,soc,d:TODAY,cpt:m.compteur?m.cpt:undefined,desc:f.desc.trim(),pieces,h,st:'attente'});
+   if(!m.panne&&f.panne)m.panne={d:TODAY,u:S.me,t:f.desc.trim()};if(m.panne&&f.fini)delete m.panne;
+   save();if(pieces.length||h)notify({admins:[m.act],title:'Réparation à valider',body:S.me+' · '+m.nom+' : '+f.desc.trim().slice(0,80)});toast(pieces.length||h?'Envoyé à l\'admin '+m.act+' pour validation':(m.panne?'Panne signalée':'Machine remise en service'));view={v:'fiche',id:m.id};render()};
+  function b_ask(){if(f.blOk)return false;f.blOk=true;toast('Un achat n\'a pas de BL joint. Touchez encore pour envoyer quand même.');return true}
+  return}
+ if(view.v==='resa'){
+  const prev=()=>planning({...m,resa:[...m.resa,{id:-1,u:S.me,le:TODAY+'~',souh:form.mode==='date'?form.souh:'',j:form.j}]}).find(r=>r.id===-1);
+  const show=()=>{const r=prev();$('#est').innerHTML=`Vous serez <b>n° ${r.rang}</b> sur la liste.<br>Début estimé : <b>${jour(r.deb)}</b>, retour vers le ${jour(r.fin)}${r.retard?'<br><span class="sub">Votre date souhaitée est prise par des demandes plus anciennes.</span>':''}`};
+  a.innerHTML=`<h2>Réserver · ${esc(m.nom)}</h2><div class="card"><b>Quand ?</b>
+  <div class="seg2"><button type="button" data-m="asap" class="${form.mode==='asap'?'on':''}">Dès que possible</button><button type="button" data-m="date" class="${form.mode==='date'?'on':''}">À partir d'une date</button></div>
+  <div id="dw" ${form.mode==='date'?'':'hidden'}><label for="sd">Date souhaitée</label><input type="date" id="sd" min="${TODAY}" value="${form.souh}"></div>
+  <label for="nj">Nombre de jours d'utilisation</label><input type="number" id="nj" min="1" max="30" step="1" inputmode="numeric" value="${form.j}">
+  <p class="prev" id="est"></p><p class="hint">L'ordre d'inscription passe avant la date souhaitée : une demande déjà inscrite reste devant la vôtre.</p></div>
+  <button class="btn" id="ok">Confirmer la réservation</button><button class="btn sec" id="cancel">Annuler</button>`;
+  a.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{form.mode=b.dataset.m;a.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b));$('#dw').hidden=form.mode!=='date';show()});
+  $('#sd').onchange=()=>{form.souh=$('#sd').value||TODAY;show()};
+  $('#nj').oninput=()=>{form.j=Math.max(1,Math.min(30,parseInt($('#nj').value)||1));show()};
+  show();
+  $('#cancel').onclick=()=>{view={v:'fiche',id:m.id};render()};
+  $('#ok').onclick=()=>{m.resa.push({id:nid(),u:S.me,le:TODAY,souh:form.mode==='date'?form.souh:'',j:form.j});save();toast('Réservation enregistrée');view={v:'fiche',id:m.id};render()};
+  return}
+ const dep=view.v==='dep';
+ const edHTML=`<div class="card"><b>État des lieux ${dep?'de départ':'de retour'}</b><p class="prev">${dep?`Pré-rempli avec le retour de ${esc(m.dernier)}, remarques comprises. Corrigez seulement ce qui a changé.`:'Pré-rempli avec votre état de départ.'}</p>
+  ${m.qs.map(x=>{const e=form.ed[x.id]||{v:'ok',r:''};return `<div class="qbox"><div class="chk" style="border:0;padding:0"><span>${esc(x.q)}</span><div class="seg" data-p="${esc(x.id)}"><button type="button" data-v="ok" class="${e.v==='ok'?'on':''}">Bon</button><button type="button" data-v="pb" class="${e.v==='pb'?'on':''}">Problème</button></div></div>
+   <input class="rmk" style="margin-top:8px" data-r="${esc(x.id)}" value="${esc(e.r)}" placeholder="Commentaire (facultatif)" aria-label="Commentaire : ${esc(x.q)}"></div>`}).join('')}
+  <label for="rq">Remarque générale</label><textarea id="rq" rows="2">${esc(form.rq)}</textarea>
+  <label>Photos</label><label class="cam wide"><input type="file" id="ph" accept="image/*" multiple><span>Ajouter des photos</span></label><div class="thumbs" id="th"></div><p class="hint">Les photos sont envoyées à la CUMA (dès que le réseau le permet) et gardées 1 an.</p></div>`;
+ const lieuHTML=`<div class="card"><label for="lieu">${dep?'Lieu où je prends le matériel':'Lieu où je dépose le matériel'}</label><select id="lieu">${S.lieux.map(x=>x.n).map(l=>`<option ${l===form.lieu?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`;
+ const myR=planning(m).find(r=>r.u===S.me);
+ let qHTML='';
+ const mySocs=socsOf(S.me).filter(x=>has(x,S.me,m.act));
+ if(dep&&mySocs.length>1)qHTML+=`<div class="card"><label for="soc">Pour quelle société utilisez-vous ce matériel ?</label><select id="soc"><option value="">Choisir la société</option>${mySocs.map(x=>`<option>${esc(x)}</option>`).join('')}</select><p class="hint">Vous êtes dans plusieurs sociétés : l'utilisation sera facturée à celle-ci.</p></div>`;
+ if(!dep&&m.prisSoc&&mySocs.length>1)qHTML+=`<p class="prev">Utilisation pour <b>${esc(m.prisSoc)}</b>.</p>`;
+ if(dep)qHTML+=`<div class="card"><label for="jr">Retour prévu dans combien de jours ?</label><input id="jr" type="number" min="1" max="30" value="${myR?myR.j:1}" inputmode="numeric"><p class="hint">Sert au planning des suivants${myR?' (repris de votre réservation)':''}.</p></div>`;
+ if(m.compteur)qHTML+=`<div class="card"><label for="cpt">Compteur ${dep?'au départ':'au retour'} (${esc(m.compteur)})</label><input id="cpt" type="number" step="0.1" inputmode="decimal" value="${form.cpt}"><p class="hint">Dernier relevé : ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}${dep?' (proposé par défaut)':''}.</p></div>`;
+ else if(dep)qHTML+=`<div class="card"><b>Pas de compteur sur cet outil</b><p class="hint">Gardez l'appli ouverte, écran allumé, téléphone sur son support en cabine : le trajet GPS est enregistré jusqu'au retour, seulement pour calculer la surface, et supprimé 2 mois après. Vous pourrez ensuite choisir le début et la fin réels du travail.</p><p class="hint">Le téléphone va demander l'autorisation d'utiliser votre position : répondez « Autoriser ».</p></div>`;
+ else{const end=form.track.at(-1).t;
+  qHTML+=`<div class="card"><b>Surface travaillée</b><div class="big" id="ha"></div><p class="hint" id="src"></p>
+  <div class="row"><div class="stat">Au travail<b id="dw"></b></div><div class="stat">Sur route<b id="dr"></b></div></div>
+  <div class="fig" style="margin-top:12px"><svg id="trk"></svg></div>
+  <div class="legend"><span><i style="background:var(--work)"></i>Travail (${fr(m.vmin,0)} à ${fr(m.vmax,0)} km/h)</span><span><i style="background:var(--mute)"></i>Route</span><span><i style="background:var(--line)"></i>Hors période retenue</span><span><i style="background:none;border-top:2px dashed var(--ok)"></i>Parcelle RPG</span></div>
+  <label for="ra">Début du travail : <span id="la"></span></label><input type="range" id="ra" min="0" max="${end}" step="${form.real?1:60}" value="${form.a}">
+  <label for="rb">Fin du travail : <span id="lb"></span></label><input type="range" id="rb" min="0" max="${end}" step="${form.real?1:60}" value="${form.b}">
+  <div id="parcs"></div>
+  <label for="haM">Correction manuelle (ha)</label><input id="haM" type="number" step="0.01" inputmode="decimal" placeholder="Laisser vide pour garder la valeur ci-dessus">
+  <p class="hint">Calcul GPS : distance parcourue entre ${fr(m.vmin,0)} et ${fr(m.vmax,0)} km/h × largeur ${form.width} m, moins 5 % de recouvrement. ${form.noTrk?'<b>Pas de trajet GPS enregistré sur ce téléphone : indiquez la surface travaillée ci-dessous.</b>':'Trajet enregistré par votre téléphone ('+form.track.length+' points).'}</p></div>`}
+ a.innerHTML=`<h2>${dep?'Départ':'Retour'} · ${esc(m.nom)}</h2>${qHTML}${edHTML}${lieuHTML}<div class="warn" id="conf" hidden></div><button class="btn" id="ok">${dep?'Valider le départ':'Valider le retour'}</button><button class="btn sec" id="cancel">Annuler</button>`;
+ a.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{(form.ed[g.dataset.p]=form.ed[g.dataset.p]||{v:'ok',r:''}).v=b.dataset.v;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}));
+ a.querySelectorAll('[data-r]').forEach(i=>i.oninput=()=>{(form.ed[i.dataset.r]=form.ed[i.dataset.r]||{v:'ok',r:''}).r=i.value});
+ const drawTh=()=>{$('#th').innerHTML='';(form.pics||[]).forEach((f,k)=>{const d=document.createElement('div');d.className='th';const im=document.createElement('img');im.src=f.u;im.alt='Photo '+(k+1);const b=document.createElement('button');b.className='x';b.textContent='✕';b.setAttribute('aria-label','Retirer la photo '+(k+1));b.onclick=()=>{form.pics.splice(k,1);drawTh()};d.append(im,b);$('#th').append(d)})};
+ $('#ph').onchange=()=>{form.pics=[...(form.pics||[]),...[...$('#ph').files].map(f=>({u:URL.createObjectURL(f),f}))];$('#ph').value='';drawTh()};drawTh();
+ $('#cancel').onclick=()=>{if(!dep&&G&&G.m===m.id)gRun();view={v:'fiche',id:m.id};render()};
+ const surf=()=>{const r=calc(form.track,form.a,form.b,form.width,m.vmin,m.vmax),pha=r.parcs.reduce((s,p)=>s+p.ha,0);return{r,pha,ha:form.parc&&r.parcs.length?pha:r.ha}};
+ if(!m.compteur&&!dep){const upd=()=>{let A=+$('#ra').value,B=+$('#rb').value;if(A>B){[A,B]=[B,A]}form.a=A;form.b=B;$('#la').textContent=hhmm(A,form.base);$('#lb').textContent=hhmm(B,form.base);
+   const{r,pha,ha}=surf();$('#ha').textContent=fr(ha,2)+' ha';$('#src').textContent=form.parc&&r.parcs.length?'Surface déclarée des parcelles RPG cochées':'Estimation par le trajet GPS';
+   $('#dw').textContent=fr(r.work/1000,1)+' km';$('#dr').textContent=fr(r.road/1000,1)+' km';
+   $('#parcs').innerHTML=r.parcs.length?`<div class="prev" style="margin-top:12px"><b>Parcelles RPG traversées</b>${r.parcs.map(p=>`<div>${esc(p.nom)} : ${fr(p.ha,2)} ha, travaillée à ${Math.round(p.cov*100)} %</div>`).join('')}<label class="tick" style="margin-top:8px"><input type="checkbox" id="usep" ${form.parc?'checked':''}>Utiliser la surface des parcelles (${fr(pha,2)} ha)</label></div>`:'<p class="hint">Aucune parcelle RPG travaillée sur la période retenue.</p>';
+   $('#usep')&&($('#usep').onchange=()=>{form.parc=$('#usep').checked;upd()});drawTrack()};
+  $('#ra').oninput=upd;$('#rb').oninput=upd;upd();trkRO.disconnect();trkRO.observe($('#trk'))}
+ $('#ok').onclick=()=>{
+  const ed=JSON.parse(JSON.stringify(form.ed)),rq=$('#rq').value.trim(),lieu=$('#lieu').value;
+  if(dep&&$('#soc')&&!$('#soc').value){toast('Choisissez la société');$('#soc').focus();return}
+  if(dep&&!form.conf){const jr=Math.max(1,parseInt($('#jr').value)||1),avant=planning(m).filter(r=>r.u!==S.me&&r.deb<add(TODAY,jr)&&!(myR&&myR.rang<r.rang));
+   if(avant.length){$('#conf').innerHTML=`<p><b>Demande${avant.length>1?'s':''} antérieure${avant.length>1?'s':''} à la vôtre</b><br>${avant.map(r=>`${esc(r.u)} : inscription le ${jour(r.le)}, début prévu ${jour(r.deb)}`).join('<br>')}</p><p>Votre utilisation de ${jr} j retardera ce tour. ${S.notif?(avant.length>1?'Ces personnes recevront':'Cette personne recevra')+' une notification.':'Pensez à '+(avant.length>1?'les':'la')+' prévenir.'}</p><button class="btn" id="cyes">Oui, je prends quand même</button><button class="btn sec" id="cno">Non, je ne prends pas</button>`;
+    $('#conf').hidden=false;$('#conf').scrollIntoView({block:'center'});
+    $('#cyes').onclick=()=>{form.conf=avant.map(r=>r.u);$('#ok').click()};$('#cno').onclick=()=>{view={v:'fiche',id:m.id};render()};return}}
+  if(m.compteur){const c=parseFloat($('#cpt').value);if(isNaN(c)){toast('Indiquez le compteur');return}if(c<m.cpt){toast('Le compteur ne peut pas baisser');return}
+   if(!dep)S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),m:m.id,q:+(c-m.cpt).toFixed(2),un:m.compteur});m.cpt=c}
+  else if(!dep){const man=parseFloat($('#haM').value),{r,ha}=surf();if(form.noTrk&&isNaN(man)){toast('Indiquez la surface travaillée (ha)');$('#haM').focus();return}S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),m:m.id,q:+(isNaN(man)?ha:man).toFixed(2),un:'ha',est:form.noTrk?undefined:+r.ha.toFixed(2)})}
+  Object.assign(m,{ed,rq,lieu});if(form.pics&&form.pics.some(x=>x.f))m.ph={d:TODAY,u:S.me,dep:!!dep,p:queueFiles(form.pics.map(x=>x.f).filter(Boolean),'edl/'+m.id)};
+  if(dep&&!m.compteur)gStart(m.id,false);
+  if(dep){m.etat='pris';m.pris=S.me;m.prisSoc=$('#soc')?$('#soc').value:(mySocs[0]||socOf(S.me));m.retour=add(TODAY,Math.max(1,parseInt($('#jr').value)||1));const i=m.resa.findIndex(r=>r.u===S.me);if(i>=0)m.resa.splice(i,1)}
+  else{if(!m.compteur&&G&&G.m===m.id)gEnd();m.etat='libre';m.dernier=S.me;delete m.pris;delete m.retour;delete m.prisSoc}
+  save();const nx=!dep&&premier(m);if(nx)notify({to:[nx.u],title:m.nom+' est disponible',body:S.me+' l\'a rendu ('+m.lieu+'). C\'est votre tour.'});if(dep&&form.conf)notify({to:form.conf,title:m.nom+' pris par '+S.me,body:'Votre tour est décalé : retour prévu le '+jour(m.retour)+'.'});toast(dep?(form.conf?'Départ enregistré. '+canal()+form.conf.join(', '):'Départ enregistré'):nx?'Retour enregistré. '+canal()+nx.u:'Retour enregistré, merci !');view={v:'fiche',id:m.id};render()};
+}
+$('#who').onclick=()=>{const b=$('#who');if(!session||/dep|fin|resa|medit/.test(view.v))return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Se déconnecter ?';setTimeout(()=>{b.dataset.c='';render()},4000);return}b.dataset.c='';signOut()};
+/* ---------- démarrage ---------- */
+let authReady=false;
+if(SB){SB.auth.onAuthStateChange((ev,s)=>{const was=session&&session.user&&session.user.id;session=s;const first=!authReady;authReady=true;
+  if(s&&(first||was!==s.user.id)){level=null;if(first&&base.size){loaded=true;S=implode(merged())}else loaded=false;identify();render();setTimeout(()=>{load();live()},0)}
+  else if(!s&&(was||first)){render()}});
+ setTimeout(()=>{if(!authReady){authReady=true;render()}},4000)}
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+}
+</script>
+</body>
+</html>
