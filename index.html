@@ -313,6 +313,46 @@ function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;
  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:15});setTimeout(()=>map.invalidateSize(),50)})
  .catch(()=>{el.innerHTML='<p class="hint" style="padding:12px">Carte indisponible sans réseau.</p>'})}
 
+/* ---------- société du jour (adhérent de plusieurs sociétés) ---------- */
+const CUR_SOC=()=>{try{return sessionStorage.getItem('cdb-soc')||''}catch(e){return ''}},setSoc=x=>{try{sessionStorage.setItem('cdb-soc',x)}catch(e){}};
+function prodSoc(a){const me=meU();a.innerHTML=`<h2>Pour quelle société ?</h2><div class="card"><p>Bonjour ${esc(me.n)}, vous faites partie de plusieurs sociétés. Pour laquelle travaillez-vous aujourd'hui ?</p>
+ ${me.socs.map((x,i)=>`<button class="btn ${i?'sec':''}" data-csoc="${esc(x)}">${esc(x)}</button>`).join('')}<p class="hint">Les machines prises seront facturées à cette société. Vous pourrez changer en haut de l'écran.</p></div>`;
+ a.querySelectorAll('[data-csoc]').forEach(b=>b.onclick=()=>{setSoc(b.dataset.csoc);render()})}
+function socBar(){const me=meU();return (me.socs||[]).length>1?`<p class="hint" style="margin:4px 0 8px">Société du jour : <b>${esc(CUR_SOC())}</b> · <button class="lnk" id="chsoc" style="display:inline;padding:0;margin:0">changer</button></p>`:''}
+
+/* ---------- renommer une société, modifier ou supprimer un adhérent ---------- */
+function renameSoc(old,nv){nv=(nv||'').trim();if(!nv||nv===old)return nv===old;if(S.socs.some(x=>x!==old&&x.toLowerCase()===nv.toLowerCase())){toast('Cette société existe déjà');return false}
+ S.socs=S.socs.map(x=>x===old?nv:x);S.users.forEach(u=>{u.socs=(u.socs||[]).map(x=>x===old?nv:x)});
+ Object.keys(S.ins).forEach(k=>{const[x,n]=k.split('|');if(x===old){S.ins[nv+'|'+n]=S.ins[k];delete S.ins[k]}});
+ const fix=o=>{if(!o)return;if(o.soc===old)o.soc=nv;if(o.prisSoc===old)o.prisSoc=nv};
+ ['usages','reps','demandes','ents'].forEach(c=>(S[c]||[]).forEach(fix));S.machines.forEach(m=>{fix(m);(m.resa||[]).forEach(fix)});
+ if(CUR_SOC()===old)setSoc(nv);save();toast('Société renommée : '+nv);return true}
+function deepRen(o,old,nv){if(Array.isArray(o)){o.forEach((v,i)=>{if(v===old)o[i]=nv;else if(v&&typeof v==='object')deepRen(v,old,nv)})}else if(o&&typeof o==='object')Object.keys(o).forEach(k=>{const v=o[k];if(v===old)o[k]=nv;else if(v&&typeof v==='object')deepRen(v,old,nv)})}
+function editUser(old,d){const u=S.users.find(v=>v.n===old);if(!u)return false;const nv=(d.n||'').trim();if(!nv){toast('Indiquez un nom');return false}
+ if(nv!==old&&S.users.some(v=>v!==u&&v.n.toLowerCase()===nv.toLowerCase())){toast('Ce nom existe déjà');return false}
+ const em=(d.email||'').trim();if(em&&!/^\S+@\S+\.\S+$/.test(em)){toast('Adresse e-mail incorrecte');return false}
+ u.tel=(d.tel||'').trim();u.email=em;
+ if(nv!==old){u.n=nv;['usages','reps','demandes','ents','machines'].forEach(c=>deepRen(S[c],old,nv));
+  ['ins'].forEach(c=>Object.keys(S[c]).forEach(k=>{const[x,n]=k.split('|');if(n===old){S[c][x+'|'+nv]=S[c][k];delete S[c][k]}}));
+  ['cgu','cguLe'].forEach(c=>{if(S[c]&&old in S[c]){S[c][nv]=S[c][old];delete S[c][old]}});if(S.me===old)S.me=nv}
+ save();toast('Fiche enregistrée');return true}
+function deleteUser(n){if(n===S.me){toast('Vous ne pouvez pas vous supprimer vous-même');return false}
+ if(S.machines.some(m=>m.etat==='pris'&&m.pris===n)){toast(n+' a une machine en cours : attendez son retour');return false}
+ S.users=S.users.filter(u=>u.n!==n);Object.keys(S.ins).forEach(k=>{if(k.split('|')[1]===n)delete S.ins[k]});S.demandes=S.demandes.filter(d=>d.n!==n);
+ S.machines.forEach(m=>{m.resa=(m.resa||[]).filter(r=>r.u!==n)});save();toast(n+' supprimé (son historique de facturation est conservé)');return true}
+function eduHTML(){if(!view.edu)return'';const u=S.users.find(v=>v.n===view.edu);if(!u)return'';
+ return `<div class="qbox" style="margin:10px 0"><b>Modifier ${esc(u.n)}</b><label for="eun">Nom</label><input id="eun" value="${esc(u.n)}"><label for="eut">Portable</label><input id="eut" type="tel" inputmode="tel" value="${esc(u.tel||'')}"><label for="eue">E-mail</label><input id="eue" type="email" inputmode="email" value="${esc(u.email||'')}">
+ <p class="sub">Sociétés : ${esc((u.socs||[]).join(', ')||'aucune')}. Pour le retirer d'une seule société, utilisez ✕ sur sa ligne ; pour une activité, décochez la case.</p>
+ <button class="btn" id="euok">Enregistrer</button><button class="btn sec" id="eudel">Supprimer cet adhérent de la CUMA</button><button class="btn sec" id="euno">Fermer</button></div>`}
+function bindEdu(a){a.querySelectorAll('[data-edu]').forEach(b=>b.onclick=()=>{view={...view,edu:b.dataset.edu};render();setTimeout(()=>{const x=$('#eun');if(x)x.scrollIntoView({block:'center'})},30)});
+ $('#euno')&&($('#euno').onclick=()=>{view={...view,edu:null};render()});
+ $('#euok')&&($('#euok').onclick=()=>{if(editUser(view.edu,{n:$('#eun').value,tel:$('#eut').value,email:$('#eue').value})){view={...view,edu:null};render()}});
+ $('#eudel')&&($('#eudel').onclick=()=>{const b=$('#eudel');if(!b.dataset.c){b.dataset.c=1;b.textContent='Toucher encore pour confirmer la suppression';return}if(deleteUser(view.edu)){view={...view,edu:null};render()}});
+ a.querySelectorAll('[data-eds]').forEach(b=>b.onclick=()=>{view={...view,eds:+b.dataset.eds};render();setTimeout(()=>{const x=$('#esn');if(x){x.focus();x.select()}},30)});
+ $('#esok')&&($('#esok').onclick=()=>{const old=S.socs[view.eds];if(old!=null&&renameSoc(old,$('#esn').value)){view={...view,eds:null};render()}});
+ $('#esn')&&($('#esn').onkeydown=e=>{if(e.key==='Enter')$('#esok').click()});
+ $('#chsoc')&&($('#chsoc').onclick=()=>{setSoc('');render()})}
+
 /* ---------- admin : import Excel, e-mails des admins, sauvegarde ---------- */
 let imp=null;
 function prodAdminHTML(){const ad=[...S.users].sort((a,b)=>(b.role?1:0)-(a.role?1:0)||a.n.localeCompare(b.n));
@@ -514,7 +554,7 @@ const eur=n=>Number(n).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})
 const unitOf=m=>m.compteur||'ha';
 const dec=u=>u==='h'||u==='ha'?1:0;
 const socsOf=n=>(S.users.find(u=>u.n===n)||{}).socs||[];
-const socOf=n=>socsOf(n)[0]||n;
+const socOf=n=>(n===S.me&&socsOf(n).includes(CUR_SOC())?CUR_SOC():socsOf(n)[0])||n;
 const roleTxt=u=>u.role==='general'?'Admin général':u.role==='act'?'Admin '+u.acts.join(', '):'Adhérent';
 let view={v:'list'},form={};
 
@@ -619,13 +659,13 @@ function adminHTML(){
  <p class="hint">« 📍 Ici » prend la position du téléphone : le plus simple est de le faire debout dans le hangar. Sinon, collez les coordonnées copiées dans Google Maps (appui long sur le point).</p></div></div>`;
  if(isGen())h+=`<div class="asec" data-sec="mat"><div class="card"><b>Activités</b><p class="hint">Chaque machine appartient à une activité. Un admin d'activité gère les machines de ses activités.</p>${S.acts.map((a,i)=>`<div class="chk"><span>${esc(a)} <span class="sub">· ${S.machines.filter(m=>m.act===a).length} machine(s)</span></span>${view.ren===i?`<input id="ran" value="${esc(a)}" aria-label="Nouveau nom de l'activité" style="flex:1;margin:0 6px"><button class="mini big2" id="raok">OK</button>`:`<button class="mini" data-nact="${i}">Renommer</button>`}<button class="mini" data-ract="${i}">Retirer</button></div>`).join('')}
  <div class="row" style="margin-top:10px"><input id="na" placeholder="Nouvelle activité" aria-label="Nouvelle activité"><button class="mini big2" id="adda">Ajouter</button></div></div></div>`;
- h+=`<div class="asec" data-sec="adh"><div class="card"><b>Adhérents et activités</b><p class="hint">Cochez les activités de chaque adhérent${isGen()?'':' (seulement les vôtres)'}. Un adhérent dans deux sociétés apparaît deux fois.</p>
- <div class="scroll"><table class="grid"><thead><tr><th>Adhérent</th>${VA.map(x=>`<th class="c">${esc(x)}</th>`).join('')}</tr></thead><tbody>${S.socs.map(x=>`<tr class="grp"><td colspan="${VA.length+1}">${esc(x)}</td></tr>`+(S.users.filter(u=>u.socs.includes(x)).map(u=>`<tr><td class="nm">${esc(u.n)}${isGen()?`<button class="x" data-rmu="${esc(u.n)}|${esc(x)}" aria-label="Retirer ${esc(u.n)} de ${esc(x)}">✕</button>`:''}</td>${VA.map(y=>`<td class="c"><input type="checkbox" data-ia="${esc(x)}|${esc(u.n)}" value="${esc(y)}" ${has(x,u.n,y)?'checked':''} aria-label="${esc(u.n)}, ${esc(x)} : ${esc(y)}"></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${VA.length+1}" class="sub">Aucun adhérent</td></tr>`)).join('')}</tbody></table></div>
+ h+=`<div class="asec" data-sec="adh"><div class="card"><b>Adhérents et activités</b>${eduHTML()}<p class="hint">Cochez les activités de chaque adhérent${isGen()?'':' (seulement les vôtres)'}. Un adhérent dans deux sociétés apparaît deux fois.</p>
+ <div class="scroll"><table class="grid"><thead><tr><th>Adhérent</th>${VA.map(x=>`<th class="c">${esc(x)}</th>`).join('')}</tr></thead><tbody>${S.socs.map(x=>`<tr class="grp"><td colspan="${VA.length+1}">${esc(x)}</td></tr>`+(S.users.filter(u=>u.socs.includes(x)).map(u=>`<tr><td class="nm">${esc(u.n)}${isGen()?`<button class="x" data-edu="${esc(u.n)}" aria-label="Modifier ${esc(u.n)}">✎</button><button class="x" data-rmu="${esc(u.n)}|${esc(x)}" aria-label="Retirer ${esc(u.n)} de ${esc(x)}">✕</button>`:''}</td>${VA.map(y=>`<td class="c"><input type="checkbox" data-ia="${esc(x)}|${esc(u.n)}" value="${esc(y)}" ${has(x,u.n,y)?'checked':''} aria-label="${esc(u.n)}, ${esc(x)} : ${esc(y)}"></td>`).join('')}</tr>`).join('')||`<tr><td colspan="${VA.length+1}" class="sub">Aucun adhérent</td></tr>`)).join('')}</tbody></table></div>
  <label for="nu">Ajouter un adhérent</label><input id="nu" placeholder="Nom (ou nom existant pour une 2e société)" list="unames"><input id="nut" type="tel" inputmode="tel" placeholder="Téléphone portable" aria-label="Téléphone portable" style="margin-top:8px"><input id="nue" type="email" inputmode="email" placeholder="ou adresse e-mail" aria-label="Adresse e-mail" style="margin-top:8px"><datalist id="unames">${S.users.map(u=>`<option value="${esc(u.n)}">`).join('')}</datalist><label for="nus">Sa société (exploitation)</label><select id="nus">${S.socs.map(x=>`<option>${esc(x)}</option>`).join('')}<option value="+" ${S.socs.length?'':'selected'}>Nouvelle société…</option></select><input id="nusn" placeholder="Nom de la nouvelle société (ex. GAEC des Prés)" aria-label="Nom de la nouvelle société" style="margin-top:8px" ${S.socs.length?'hidden':''}><button class="btn" id="addu" style="margin-top:10px">Ajouter l'adhérent</button><p class="hint">Un adhérent qui travaille pour deux sociétés : ajoutez-le une 2e fois avec le même nom et l'autre société.</p></div></div>`;
  if(isGen())h+=`<div class="asec" data-sec="admin"><div class="card"><b>Administrateurs</b><div class="scroll"><table><thead><tr><th>Nom</th><th>Rôle</th></tr></thead><tbody>${S.users.map((u,i)=>u.role?`<tr><td>${esc(u.n)}</td><td class="w"><select data-role="${i}" aria-label="Rôle de ${esc(u.n)}"><option value="">Retirer le rôle</option><option value="act" ${u.role==='act'?'selected':''}>Admin d'activité</option><option value="general" ${u.role==='general'?'selected':''}>Admin général</option></select>${u.role==='act'?`<div class="acts">${S.acts.map(a=>`<label class="tick"><input type="checkbox" data-ua="${i}" value="${esc(a)}" ${u.acts.includes(a)?'checked':''}>${esc(a)}</label>`).join('')}</div>`:''}</td></tr>`:'').join('')}</tbody></table></div>
  <div class="row" style="margin-top:10px"><select id="na2" aria-label="Adhérent à nommer">${S.users.filter(u=>!u.role).map(u=>`<option>${esc(u.n)}</option>`).join('')}</select><button class="mini big2" id="adda2">Nommer admin</button></div></div>
  </div><div class="asec" data-sec="adh"><div class="card"><b>Activités par société</b><p class="hint">Nombre d'adhérents de chaque société inscrits à chaque activité.</p>
- <div class="scroll"><table class="grid"><thead><tr><th>Société</th>${S.acts.map(x=>`<th class="c">${esc(x)}</th>`).join('')}<th></th></tr></thead><tbody>${S.socs.map((x,i)=>`<tr><td>${esc(x)}</td>${S.acts.map(y=>{const n=S.users.filter(u=>u.socs.includes(x)&&has(x,u.n,y)).length;return `<td class="c">${n?`<span class="cnt">${n}</span>`:'<span class="sub">–</span>'}</td>`}).join('')}<td><button class="x" data-rsoc="${i}" aria-label="Retirer ${esc(x)}">✕</button></td></tr>`).join('')}</tbody></table></div>
+ <div class="scroll"><table class="grid"><thead><tr><th>Société</th>${S.acts.map(x=>`<th class="c">${esc(x)}</th>`).join('')}<th></th></tr></thead><tbody>${S.socs.map((x,i)=>`<tr><td>${view.eds===i?`<input id="esn" value="${esc(x)}" aria-label="Nouveau nom de la société" style="min-width:140px"><button class="mini big2" id="esok">OK</button>`:`${esc(x)}${isGen()?` <button class="x" data-eds="${i}" aria-label="Renommer ${esc(x)}">✎</button>`:''}`}</td>${S.acts.map(y=>{const n=S.users.filter(u=>u.socs.includes(x)&&has(x,u.n,y)).length;return `<td class="c">${n?`<span class="cnt">${n}</span>`:'<span class="sub">–</span>'}</td>`}).join('')}<td><button class="x" data-rsoc="${i}" aria-label="Retirer ${esc(x)}">✕</button></td></tr>`).join('')}</tbody></table></div>
  <div class="row" style="margin-top:10px"><input id="ns" placeholder="Nouvelle société" aria-label="Nouvelle société"><button class="mini big2" id="adds">Ajouter</button></div></div></div>`;
  if(isGen())h+=prodAdminHTML();
  const cur=view.sub||'valid',nv=mesDemandes().length+repRows(null,null,'attente').length,na=myMachines().reduce((s,m)=>s+aFaire(m).length,0);
@@ -669,6 +709,7 @@ function bindAdmin(a){
  $('#raok')&&($('#raok').onclick=()=>{const old=S.acts[view.ren];if(old!=null&&renameAct(old,$('#ran').value)||$('#ran').value.trim()===old){view={...view,ren:null};render()}});
  $('#ran')&&($('#ran').onkeydown=e=>{if(e.key==='Enter')$('#raok').click()});
  $('#adda').onclick=()=>{const n=$('#na').value.trim();if(!n||S.acts.includes(n))return;S.acts.push(n);save();render();toast('Activité ajoutée')};
+ bindEdu(a);
  $('#adds').onclick=()=>{const n=$('#ns').value.trim();if(!n||S.socs.includes(n))return;S.socs.push(n);save();render();toast('Société ajoutée')};
  a.querySelectorAll('[data-rsoc]').forEach(b=>b.onclick=()=>{const n=S.socs[b.dataset.rsoc];if(S.users.some(u=>u.socs.includes(n))){toast('Retirez d\'abord ses adhérents');return}S.socs.splice(b.dataset.rsoc,1);save();render()});
  a.querySelectorAll('[data-rmu]').forEach(b=>b.onclick=()=>{const[n,x]=b.dataset.rmu.split('|'),u=S.users.find(v=>v.n===n);if(n===S.me&&u.socs.length<=1){toast('Vous ne pouvez pas vous retirer vous-même');return}
@@ -720,7 +761,7 @@ function bindMedit(){
 function render(){
  $('#who').textContent=S.me?S.me+' · quitter':session?'Se déconnecter':'Connexion';
  const a=$('#app');
- if((!S.me||meU().attente)&&view.v!=='join'){prodGate(a);return}if((S.cgu||{})[S.me]===CGU_V&&!(meU().socs||[]).length&&!lg.noFiche&&view.v!=='join'){prodFiche(a);return}
+ if((!S.me||meU().attente)&&view.v!=='join'){prodGate(a);return}if((S.cgu||{})[S.me]===CGU_V&&!(meU().socs||[]).length&&!lg.noFiche&&view.v!=='join'){prodFiche(a);return}if((S.cgu||{})[S.me]===CGU_V&&(meU().socs||[]).length>1&&!meU().socs.includes(CUR_SOC())&&view.v!=='join'){prodSoc(a);return}
  if(S.me&&(S.cgu||{})[S.me]!==CGU_V){
   a.innerHTML=`<h2>Avant de commencer</h2><div class="card"><p>Pour utiliser CDB, l'appli de la Cuma de Breny, merci de lire et d'accepter les conditions d'utilisation et la politique de confidentialité.</p>
   <b>L'essentiel</b><ul class="ess">
@@ -771,8 +812,8 @@ function render(){
    body=`<div class="card"><b>Mes réservations</b>${mes.length?mes.map(r=>`<div class="slot me"><span class="rk">${r.rang}</span><span><b>${esc(r.m.nom)}</b><br>${jour(r.deb)} → ${jour(r.fin)} (${r.j} j)</span><button class="mini" data-del="${esc(r.m.id)}:${r.id}">Annuler</button></div>`).join(''):'<p class="hint">Aucune. Ouvrez une machine pour réserver.</p>'}</div>`+
    S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b>${planRows(m)}</div>`).join('')+`<p class="demo">Dates approximatives, calculées à partir du nombre de jours demandé par chacun.</p>`}
   if(tab==='admin')body=adminHTML();
-  a.innerHTML=tabsHTML(tab)+notifHTML()+body+`<button class="lnk" id="mydata">Confidentialité et mes données</button>`;
-  bindNotif();a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{view={v:'list',tab:b.dataset.t};render()});
+  a.innerHTML=socBar()+tabsHTML(tab)+notifHTML()+body+`<button class="lnk" id="mydata">Confidentialité et mes données</button>`;
+  bindNotif();$('#chsoc')&&($('#chsoc').onclick=()=>{setSoc('');render()});a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{view={v:'list',tab:b.dataset.t};render()});
   a.querySelectorAll('.mach').forEach(b=>b.onclick=()=>{view={v:'fiche',id:b.dataset.id,from:view.act};render()});
   a.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{view={v:'list',tab:'mat',act:b.dataset.act};render();scrollTo(0,0)});
   $('#bk')&&($('#bk').onclick=()=>{view={v:'list',tab:'mat'};render()});
@@ -890,7 +931,7 @@ function render(){
  const myR=planning(m).find(r=>r.u===S.me);
  let qHTML='';
  const mySocs=socsOf(S.me).filter(x=>has(x,S.me,m.act));
- if(dep&&mySocs.length>1)qHTML+=`<div class="card"><label for="soc">Pour quelle société utilisez-vous ce matériel ?</label><select id="soc"><option value="">Choisir la société</option>${mySocs.map(x=>`<option>${esc(x)}</option>`).join('')}</select><p class="hint">Vous êtes dans plusieurs sociétés : l'utilisation sera facturée à celle-ci.</p></div>`;
+ if(dep&&mySocs.length>1)qHTML+=`<div class="card"><label for="soc">Pour quelle société utilisez-vous ce matériel ?</label><select id="soc"><option value="">Choisir la société</option>${mySocs.map(x=>`<option ${x===CUR_SOC()?'selected':''}>${esc(x)}</option>`).join('')}</select><p class="hint">Vous êtes dans plusieurs sociétés : l'utilisation sera facturée à celle-ci.</p></div>`;
  if(!dep&&m.prisSoc&&mySocs.length>1)qHTML+=`<p class="prev">Utilisation pour <b>${esc(m.prisSoc)}</b>.</p>`;
  if(dep)qHTML+=`<div class="card"><label for="jr">Retour prévu dans combien de jours ?</label><input id="jr" type="number" min="1" max="30" value="${myR?myR.j:1}" inputmode="numeric"><p class="hint">Sert au planning des suivants${myR?' (repris de votre réservation)':''}.</p></div>`;
  if(m.compteur)qHTML+=`<div class="card"><label for="cpt">Compteur ${dep?'au départ':'au retour'} (${esc(m.compteur)})</label><input id="cpt" type="number" step="0.1" inputmode="decimal" value="${form.cpt}"><p class="hint">Dernier relevé : ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}${dep?' (proposé par défaut)':''}.</p></div>`;
