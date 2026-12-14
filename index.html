@@ -301,13 +301,13 @@ function renameAct(old,nv){nv=(nv||'').trim();if(!nv||nv===old)return false;if(S
 let LFp=null;const loadLF=()=>LFp||(LFp=new Promise((ok,ko)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='leaflet.css';document.head.appendChild(c);
  const s=document.createElement('script');s.src='leaflet.js';s.onload=ok;s.onerror=()=>{LFp=null;ko()};document.head.appendChild(s)}));
 function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;const h=hangar()||{lat:LAT0,lon:LON0};
- const map=L.map(el).setView([h.lat,h.lon],13);
+ const map=(document.getElementById('cdbtipcss')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'cdbtipcss',textContent:'.cdbtip{text-align:left;line-height:1.35;font-size:12px;white-space:nowrap}'})),L.map(el)).setView([h.lat,h.lon],13);
  const ign=(ly,fmt)=>L.tileLayer(`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${ly}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=${fmt}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`,{maxZoom:19,attribution:'© IGN Géoplateforme'});
  const plan=ign('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','image/png'),photo=ign('ORTHOIMAGERY.ORTHOPHOTOS','image/jpeg');
  plan.addTo(map);L.control.layers({'Plan':plan,'Photo aérienne':photo}).addTo(map);
  const pts=[];S.lieux.forEach(l=>{if(l.lat==null||l.lon==null)return;const here=S.machines.filter(m=>m.lieu===l.n),col=here.some(m=>m.etat==='pris')?'#d08a00':here.length?'#2e7d32':'#8a8a8a';
   L.circleMarker([l.lat,l.lon],{radius:here.length?11:6,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map)
-   .bindTooltip(esc(l.n)+(here.length?' ('+here.length+')':''),{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8]})
+   .bindTooltip(`<b>${esc(l.n)}</b>${here.slice(0,5).map(m=>`<br><span style="color:${m.etat==='pris'?'#b36b00':'#2e7d32'}">●</span> ${esc(m.nom)}${m.etat==='pris'?' <i>(utilisée)</i>':''}`).join('')}${here.length>5?`<br>+ ${here.length-5} autre${here.length>6?'s':''} (toucher)`:''}`,{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8],className:'cdbtip'})
    .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · utilisée par '+esc(m.pris||''):'')).join('<br>'):'Aucune machine ici'}`);
   if(here.length||l.hangar)pts.push([l.lat,l.lon])});
  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:15});setTimeout(()=>map.invalidateSize(),50)})
