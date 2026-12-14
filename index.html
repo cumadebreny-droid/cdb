@@ -300,6 +300,7 @@ function renameAct(old,nv){nv=(nv||'').trim();if(!nv||nv===old)return false;if(S
 /* ---------- vraie carte (Leaflet + fonds IGN, chargés à la demande) ---------- */
 let LFp=null;const loadLF=()=>LFp||(LFp=new Promise((ok,ko)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='leaflet.css';document.head.appendChild(c);
  const s=document.createElement('script');s.src='leaflet.js';s.onload=ok;s.onerror=()=>{LFp=null;ko()};document.head.appendChild(s)}));
+const goUrl=l=>`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lon}`;
 function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;const h=hangar()||{lat:LAT0,lon:LON0};
  const map=(document.getElementById('cdbtipcss')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'cdbtipcss',textContent:'.cdbtip{text-align:left;line-height:1.35;font-size:12px;white-space:nowrap}'})),L.map(el)).setView([h.lat,h.lon],13);
  const ign=(ly,fmt)=>L.tileLayer(`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${ly}&STYLE=normal&TILEMATRIXSET=PM&FORMAT=${fmt}&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`,{maxZoom:19,attribution:'© IGN Géoplateforme'});
@@ -308,7 +309,7 @@ function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;
  const pts=[];S.lieux.forEach(l=>{if(l.lat==null||l.lon==null)return;const here=S.machines.filter(m=>m.lieu===l.n),col=here.some(m=>m.etat==='pris')?'#d08a00':here.length?'#2e7d32':'#8a8a8a';
   L.circleMarker([l.lat,l.lon],{radius:here.length?11:6,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map)
    .bindTooltip(`<b>${esc(l.n)}</b>${here.slice(0,5).map(m=>`<br><span style="color:${m.etat==='pris'?'#b36b00':'#2e7d32'}">●</span> ${esc(m.nom)}${m.etat==='pris'?' <i>(utilisée)</i>':''}`).join('')}${here.length>5?`<br>+ ${here.length-5} autre${here.length>6?'s':''} (toucher)`:''}`,{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8],className:'cdbtip'})
-   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · utilisée par '+esc(m.pris||''):'')).join('<br>'):'Aucune machine ici'}`);
+   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · utilisée par '+esc(m.pris||''):'')).join('<br>'):'Aucune machine ici'}<br><a href="${goUrl(l)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:700">🧭 S'y rendre (Maps)</a>`);
   if(here.length||l.hangar)pts.push([l.lat,l.lon])});
  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:15});setTimeout(()=>map.invalidateSize(),50)})
  .catch(()=>{el.innerHTML='<p class="hint" style="padding:12px">Carte indisponible sans réseau.</p>'})}
@@ -850,7 +851,7 @@ function render(){
   const mine=m.etat==='pris'&&m.pris===S.me,f=premier(m),bloque=m.etat==='libre'&&f&&f.u!==S.me&&f.deb<=TODAY,dejaResa=m.resa.some(r=>r.u===S.me);
   const hist=S.usages.filter(x=>x.m===m.id).sort((x,y)=>x.d<y.d?1:-1).slice(0,5),pbs=pbList(m);
   a.innerHTML=`<h2>${esc(m.nom)}</h2><div class="card"><div class="sub">${esc(m.act)}${m.largeur?' · largeur '+m.largeur+' m':''} · ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])}</div>
-  <p><b>Lieu :</b> ${esc(m.lieu)}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
+  <p><b>Lieu :</b> ${esc(m.lieu)}${(l=>l&&l.lat!=null?` · <a href="${goUrl(l)}" target="_blank" rel="noopener">🧭 S'y rendre</a>`:'')(S.lieux.find(x=>x.n===m.lieu))}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
   <p><b>Dernier état des lieux :</b> ${pbs.length?pbs.join(' ; '):'tout est bon'}${m.rq?`<br><i>« ${esc(m.rq)} »</i>`:''}</p>${phL(m)}</div>
   ${m.panne?`<p class="warn"><b>En panne</b> depuis le ${jour(m.panne.d)} (${esc(m.panne.u)}) : ${esc(m.panne.t)}</p>`:''}
   ${aFaire(m).filter(x=>x.st==='late').map(x=>`<p class="warn"><b>Entretien à faire :</b> ${esc(x.p.t)} · ${x.txt}</p>`).join('')}
