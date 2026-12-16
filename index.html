@@ -311,6 +311,9 @@ function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;
    .bindTooltip(`<b>${esc(l.n)}</b>${here.slice(0,5).map(m=>`<br><span style="color:${m.etat==='pris'?'#b36b00':'#2e7d32'}">●</span> ${esc(m.nom)}${m.etat==='pris'?' <i>(utilisée)</i>':''}`).join('')}${here.length>5?`<br>+ ${here.length-5} autre${here.length>6?'s':''} (toucher)`:''}`,{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8],className:'cdbtip'})
    .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · utilisée par '+esc(m.pris||''):'')).join('<br>'):'Aucune machine ici'}<br><a href="${goUrl(l)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:700">🧭 S'y rendre (Maps)</a>`);
   if(here.length||l.hangar)pts.push([l.lat,l.lon])});
+ S.machines.filter(m=>m.pos&&!S.lieux.some(l=>l.n===m.lieu)).forEach(m=>{const col=m.etat==='pris'?'#d08a00':'#2e7d32';
+  L.circleMarker([m.pos.lat,m.pos.lon],{radius:9,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map).bindTooltip(`<b>${esc(m.nom)}</b><br><span style="color:#666">${esc(m.lieu)}</span>`,{permanent:true,direction:'bottom',offset:[0,8],className:'cdbtip'})
+   .bindPopup(`<b>${esc(m.nom)}</b><br>${esc(m.lieu)}${m.etat==='pris'?'<br>Utilisée par '+esc(m.pris||''):''}<br><a href="${goUrl(m.pos)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:700">🧭 S'y rendre (Maps)</a>`);pts.push([m.pos.lat,m.pos.lon])});
  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:15});setTimeout(()=>map.invalidateSize(),50)})
  .catch(()=>{el.innerHTML='<p class="hint" style="padding:12px">Carte indisponible sans réseau.</p>'})}
 
@@ -359,7 +362,7 @@ const canEditRet=m=>m&&m.etat==='libre'&&m.dernier===S.me&&!!S.me;
 function retEdit(a){const m=M(view.id);if(!canEditRet(m)){view={v:'fiche',id:view.id};render();return}
  if(!form||form._r!==m.id)form={_r:m.id,ed:JSON.parse(JSON.stringify(m.ed||{})),rq:m.rq||'',lieu:m.lieu,pics:[]};
  a.innerHTML=`<h2>Modifier mon retour · ${esc(m.nom)}</h2><p class="prev">Possible tant que personne n'a repris le matériel.</p>
- <div class="card"><label for="lieu">Lieu où j'ai déposé le matériel</label><select id="lieu">${S.lieux.map(l=>`<option value="${esc(l.n)}" ${l.n===form.lieu?'selected':''}>${esc(l.n)}</option>`).join('')}</select></div>
+ <div class="card"><label for="lieu">Lieu où j'ai déposé le matériel</label><select id="lieu">${lieuOpts(form.lieu)}</select></div>
  <div class="card"><b>État des lieux de retour</b>${m.qs.map(x=>{const e=form.ed[x.id]||{v:'ok',r:''};return `<div class="qbox"><div class="chk" style="border:0;padding:0"><span>${esc(x.q)}</span><div class="seg" data-p="${esc(x.id)}"><button type="button" data-v="ok" class="${e.v==='ok'?'on':''}">Bon</button><button type="button" data-v="pb" class="${e.v==='pb'?'on':''}">Problème</button></div></div>
   <input class="rmk" style="margin-top:8px" data-r="${esc(x.id)}" value="${esc(e.r)}" placeholder="Commentaire (facultatif)" aria-label="Commentaire : ${esc(x.q)}"></div>`}).join('')}
  <label for="rq">Remarque générale</label><textarea id="rq" rows="2">${esc(form.rq)}</textarea>
@@ -367,14 +370,25 @@ function retEdit(a){const m=M(view.id);if(!canEditRet(m)){view={v:'fiche',id:vie
  <button class="btn" id="ok">Enregistrer les modifications</button><button class="btn sec" id="cancel">Annuler</button>`;
  a.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{(form.ed[g.dataset.p]=form.ed[g.dataset.p]||{v:'ok',r:''}).v=b.dataset.v;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}));
  a.querySelectorAll('[data-r]').forEach(i=>i.oninput=()=>{(form.ed[i.dataset.r]=form.ed[i.dataset.r]||{v:'ok',r:''}).r=i.value});
- $('#rq').oninput=()=>{form.rq=$('#rq').value};$('#lieu').onchange=()=>{form.lieu=$('#lieu').value};
+ $('#rq').oninput=()=>{form.rq=$('#rq').value};hereOpt($('#lieu'));
  const drawTh=()=>{$('#th').innerHTML='';form.pics.forEach((f,k)=>{const d=document.createElement('div');d.className='th';const im=document.createElement('img');im.src=f.u;im.alt='Photo '+(k+1);const b=document.createElement('button');b.className='x';b.textContent='✕';b.setAttribute('aria-label','Retirer la photo '+(k+1));b.onclick=()=>{form.pics.splice(k,1);drawTh()};d.append(im,b);$('#th').append(d)})};
  $('#ph').onchange=()=>{form.pics=[...form.pics,...[...$('#ph').files].map(f=>({u:URL.createObjectURL(f),f}))];$('#ph').value='';drawTh()};drawTh();
  $('#cancel').onclick=()=>{form={};view={v:'fiche',id:m.id};render()};
  $('#ok').onclick=()=>{const mm=M(m.id);if(!canEditRet(mm)){toast('Quelqu\'un a repris le matériel entre-temps');view={v:'fiche',id:m.id};render();return}
-  mm.ed=JSON.parse(JSON.stringify(form.ed));mm.rq=($('#rq').value||'').trim();mm.lieu=$('#lieu').value;
+  mm.ed=JSON.parse(JSON.stringify(form.ed));mm.rq=($('#rq').value||'').trim();{const L=resolveLieu($('#lieu').value);if(!L){toast('Position pas encore trouvée : patientez ou choisissez un lieu');return}applyLieu(mm,L)}
   const nf=form.pics.map(x=>x.f).filter(Boolean);if(nf.length){const old=mm.ph&&mm.ph.u===S.me&&!mm.ph.dep?(mm.ph.p||[]):[];mm.ph={d:TODAY,u:S.me,dep:false,p:[...old,...queueFiles(nf,'edl/'+mm.id)]}}
   mm.modif=TODAY;form={};save();view={v:'fiche',id:mm.id};render();toast('Retour modifié')}}
+
+/* ---------- lieu « 📍 Ici » : position actuelle à la prise et au dépôt ---------- */
+let HERE=null;
+const nearLieu=(lat,lon)=>{let b=null,bd=1e9;S.lieux.forEach(l=>{if(l.lat==null)return;const d=Math.hypot((l.lat-lat)*MLAT,(l.lon-lon)*mlon(lat));if(d<bd){bd=d;b=l}});return bd<=250?b:null};
+const lieuOpts=(cur,m)=>S.lieux.map(l=>`<option value="${esc(l.n)}" ${l.n===cur?'selected':''}>${esc(l.n)}</option>`).join('')+(cur&&!S.lieux.some(l=>l.n===cur)?`<option value="${esc(cur)}" selected>${esc(cur)}</option>`:'')+`<option value="@here">📍 Ici (ma position actuelle)</option>`;
+function hereOpt(sel){if(!sel)return;HERE=null;sel.addEventListener('change',()=>{if(sel.value!=='@here')return;if(!navigator.geolocation){toast('Position indisponible');sel.selectedIndex=0;return}
+ toast('Recherche de votre position…');navigator.geolocation.getCurrentPosition(p=>{const lat=+p.coords.latitude.toFixed(5),lon=+p.coords.longitude.toFixed(5),l=nearLieu(lat,lon);
+  if(l){sel.value=l.n;HERE=null;toast('Vous êtes à : '+l.n)}else{HERE={lat,lon};const o=sel.querySelector('option[value="@here"]');if(o)o.textContent='📍 Ma position ('+lat+', '+lon+')';toast('Position relevée')}},
+  ()=>{toast('Position refusée ou indisponible');sel.selectedIndex=0},{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
+const resolveLieu=v=>v==='@here'?(HERE?{n:'Position GPS du '+new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),pos:{...HERE,d:TODAY}}:null):{n:v};
+function applyLieu(m,L){const keep=L.n===m.lieu&&m.pos;m.lieu=L.n;if(L.pos)m.pos=L.pos;else if(!keep)delete m.pos}
 
 /* ---------- admin : import Excel, e-mails des admins, sauvegarde ---------- */
 let imp=null;
@@ -851,7 +865,7 @@ function render(){
   const mine=m.etat==='pris'&&m.pris===S.me,f=premier(m),bloque=m.etat==='libre'&&f&&f.u!==S.me&&f.deb<=TODAY,dejaResa=m.resa.some(r=>r.u===S.me);
   const hist=S.usages.filter(x=>x.m===m.id).sort((x,y)=>x.d<y.d?1:-1).slice(0,5),pbs=pbList(m);
   a.innerHTML=`<h2>${esc(m.nom)}</h2><div class="card"><div class="sub">${esc(m.act)}${m.largeur?' · largeur '+m.largeur+' m':''} · ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])}</div>
-  <p><b>Lieu :</b> ${esc(m.lieu)}${(l=>l&&l.lat!=null?` · <a href="${goUrl(l)}" target="_blank" rel="noopener">🧭 S'y rendre</a>`:'')(S.lieux.find(x=>x.n===m.lieu))}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
+  <p><b>Lieu :</b> ${esc(m.lieu)}${(l=>l&&l.lat!=null?` · <a href="${goUrl(l)}" target="_blank" rel="noopener">🧭 S'y rendre</a>`:'')(S.lieux.find(x=>x.n===m.lieu)||m.pos)}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
   <p><b>Dernier état des lieux :</b> ${pbs.length?pbs.join(' ; '):'tout est bon'}${m.rq?`<br><i>« ${esc(m.rq)} »</i>`:''}</p>${phL(m)}</div>
   ${m.panne?`<p class="warn"><b>En panne</b> depuis le ${jour(m.panne.d)} (${esc(m.panne.u)}) : ${esc(m.panne.t)}</p>`:''}
   ${aFaire(m).filter(x=>x.st==='late').map(x=>`<p class="warn"><b>Entretien à faire :</b> ${esc(x.p.t)} · ${x.txt}</p>`).join('')}
@@ -952,7 +966,7 @@ function render(){
    <input class="rmk" style="margin-top:8px" data-r="${esc(x.id)}" value="${esc(e.r)}" placeholder="Commentaire (facultatif)" aria-label="Commentaire : ${esc(x.q)}"></div>`}).join('')}
   <label for="rq">Remarque générale</label><textarea id="rq" rows="2">${esc(form.rq)}</textarea>
   <label>Photos</label><label class="cam wide"><input type="file" id="ph" accept="image/*" multiple><span>Ajouter des photos</span></label><div class="thumbs" id="th"></div><p class="hint">Les photos sont envoyées à la CUMA (dès que le réseau le permet) et gardées 1 an.</p></div>`;
- const lieuHTML=`<div class="card"><label for="lieu">${dep?'Lieu où je prends le matériel':'Lieu où je dépose le matériel'}</label><select id="lieu">${S.lieux.map(x=>x.n).map(l=>`<option ${l===form.lieu?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`;
+ const lieuHTML=`<div class="card"><label for="lieu">${dep?'Lieu où je prends le matériel':'Lieu où je dépose le matériel'}</label><select id="lieu">${lieuOpts(form.lieu)}</select><p class="hint">« 📍 Ici » reconnaît le lieu le plus proche (moins de 250 m), sinon garde votre position GPS.</p></div>`;
  const myR=planning(m).find(r=>r.u===S.me);
  let qHTML='';
  const mySocs=socsOf(S.me).filter(x=>has(x,S.me,m.act));
@@ -976,6 +990,7 @@ function render(){
  a.querySelectorAll('[data-r]').forEach(i=>i.oninput=()=>{(form.ed[i.dataset.r]=form.ed[i.dataset.r]||{v:'ok',r:''}).r=i.value});
  const drawTh=()=>{$('#th').innerHTML='';(form.pics||[]).forEach((f,k)=>{const d=document.createElement('div');d.className='th';const im=document.createElement('img');im.src=f.u;im.alt='Photo '+(k+1);const b=document.createElement('button');b.className='x';b.textContent='✕';b.setAttribute('aria-label','Retirer la photo '+(k+1));b.onclick=()=>{form.pics.splice(k,1);drawTh()};d.append(im,b);$('#th').append(d)})};
  $('#ph').onchange=()=>{form.pics=[...(form.pics||[]),...[...$('#ph').files].map(f=>({u:URL.createObjectURL(f),f}))];$('#ph').value='';drawTh()};drawTh();
+ hereOpt($('#lieu'));
  $('#cancel').onclick=()=>{if(!dep&&G&&G.m===m.id)gRun();view={v:'fiche',id:m.id};render()};
  const surf=()=>{const r=calc(form.track,form.a,form.b,form.width,m.vmin,m.vmax),pha=r.parcs.reduce((s,p)=>s+p.ha,0);return{r,pha,ha:form.parc&&r.parcs.length?pha:r.ha}};
  if(!m.compteur&&!dep){const upd=()=>{let A=+$('#ra').value,B=+$('#rb').value;if(A>B){[A,B]=[B,A]}form.a=A;form.b=B;$('#la').textContent=hhmm(A,form.base);$('#lb').textContent=hhmm(B,form.base);
@@ -985,7 +1000,7 @@ function render(){
    $('#usep')&&($('#usep').onchange=()=>{form.parc=$('#usep').checked;upd()});drawTrack()};
   $('#ra').oninput=upd;$('#rb').oninput=upd;upd();trkRO.disconnect();trkRO.observe($('#trk'))}
  $('#ok').onclick=()=>{
-  const ed=JSON.parse(JSON.stringify(form.ed)),rq=$('#rq').value.trim(),lieu=$('#lieu').value;
+  const ed=JSON.parse(JSON.stringify(form.ed)),rq=$('#rq').value.trim(),lieu=resolveLieu($('#lieu').value);if(!lieu){toast('Position pas encore trouvée : patientez ou choisissez un lieu');return}
   if(dep&&$('#soc')&&!$('#soc').value){toast('Choisissez la société');$('#soc').focus();return}
   if(dep&&!form.conf){const jr=Math.max(1,parseInt($('#jr').value)||1),avant=planning(m).filter(r=>r.u!==S.me&&r.deb<add(TODAY,jr)&&!(myR&&myR.rang<r.rang));
    if(avant.length){$('#conf').innerHTML=`<p><b>Demande${avant.length>1?'s':''} antérieure${avant.length>1?'s':''} à la vôtre</b><br>${avant.map(r=>`${esc(r.u)} : inscription le ${jour(r.le)}, début prévu ${jour(r.deb)}`).join('<br>')}</p><p>Votre utilisation de ${jr} j retardera ce tour. ${S.notif?(avant.length>1?'Ces personnes recevront':'Cette personne recevra')+' une notification.':'Pensez à '+(avant.length>1?'les':'la')+' prévenir.'}</p><button class="btn" id="cyes">Oui, je prends quand même</button><button class="btn sec" id="cno">Non, je ne prends pas</button>`;
@@ -994,7 +1009,7 @@ function render(){
   if(m.compteur){const c=parseFloat($('#cpt').value);if(isNaN(c)){toast('Indiquez le compteur');return}if(c<m.cpt){toast('Le compteur ne peut pas baisser');return}
    if(!dep)S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),m:m.id,q:+(c-m.cpt).toFixed(2),un:m.compteur});m.cpt=c}
   else if(!dep){const man=parseFloat($('#haM').value),{r,ha}=surf();if(form.noTrk&&isNaN(man)){toast('Indiquez la surface travaillée (ha)');$('#haM').focus();return}S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),m:m.id,q:+(isNaN(man)?ha:man).toFixed(2),un:'ha',est:form.noTrk?undefined:+r.ha.toFixed(2)})}
-  Object.assign(m,{ed,rq,lieu});if(form.pics&&form.pics.some(x=>x.f))m.ph={d:TODAY,u:S.me,dep:!!dep,p:queueFiles(form.pics.map(x=>x.f).filter(Boolean),'edl/'+m.id)};
+  Object.assign(m,{ed,rq});applyLieu(m,lieu);if(form.pics&&form.pics.some(x=>x.f))m.ph={d:TODAY,u:S.me,dep:!!dep,p:queueFiles(form.pics.map(x=>x.f).filter(Boolean),'edl/'+m.id)};
   if(dep&&!m.compteur)gStart(m.id,false);
   if(dep){m.etat='pris';m.pris=S.me;m.prisSoc=$('#soc')?$('#soc').value:(mySocs[0]||socOf(S.me));m.retour=add(TODAY,Math.max(1,parseInt($('#jr').value)||1));const i=m.resa.findIndex(r=>r.u===S.me);if(i>=0)m.resa.splice(i,1)}
   else{if(!m.compteur&&G&&G.m===m.id)gEnd();m.etat='libre';m.dernier=S.me;delete m.pris;delete m.retour;delete m.prisSoc}
