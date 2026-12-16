@@ -640,7 +640,7 @@ function simTrack(width){
 }
 function calc(pts,a,b,width,vmin,vmax){let work=0,road=0;const inP={};for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i];if(q.t<a||p.t>b)continue;const d=Math.hypot(q.x-p.x,q.y-p.y),dt=q.t-p.t;if(!dt)continue;const v=d/dt*3.6;
  if(v>=vmin&&v<=vmax){work+=d;const P=PZ().find(z=>inZ(z,q));if(P)inP[P.nom]=(inP[P.nom]||0)+d}else if(v>vmax)road+=d}
- const parcs=PZ().filter(p=>(inP[p.nom]||0)*width/10000>parcHa(p)*0.2).map(p=>({...p,ha:parcHa(p),cov:Math.min(1,inP[p.nom]*width/10000/parcHa(p))}));
+ const parcs=PZ().filter(p=>(inP[p.nom]||0)>0).map(p=>({...p,ha:parcHa(p),cov:Math.min(1,inP[p.nom]*width/10000/parcHa(p))}));
  return{ha:work*width*0.95/10000,work,road,parcs}}
 const hhmm=(s,base)=>new Date(base+s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 function drawTrack(){
@@ -1018,12 +1018,12 @@ function render(){
  $('#ph').onchange=()=>{form.pics=[...(form.pics||[]),...[...$('#ph').files].map(f=>({u:URL.createObjectURL(f),f}))];$('#ph').value='';drawTh()};drawTh();
  hereOpt($('#lieu'));
  $('#cancel').onclick=()=>{if(!dep&&G&&G.m===m.id)gRun();view={v:'fiche',id:m.id};render()};
- const surf=()=>{const r=calc(form.track,form.a,form.b,form.width,m.vmin,m.vmax),pha=r.parcs.reduce((s,p)=>s+p.ha,0);return{r,pha,ha:form.parc&&r.parcs.length?pha:r.ha}};
+ const surf=()=>{const r=calc(form.track,form.a,form.b,form.width,m.vmin,m.vmax);if(!form.psel&&r.parcs.length)form.psel=r.parcs.filter(p=>p.cov>=0.5).map(p=>p.nom);const sel=r.parcs.filter(p=>(form.psel||[]).includes(p.nom)),pha=sel.reduce((s,p)=>s+p.ha,0);form.parc=sel.length>0;return{r,pha,ha:sel.length?pha:r.ha}};
  if(!m.compteur&&!dep){const upd=()=>{let A=+$('#ra').value,B=+$('#rb').value;if(A>B){[A,B]=[B,A]}form.a=A;form.b=B;$('#la').textContent=hhmm(A,form.base);$('#lb').textContent=hhmm(B,form.base);
-   const{r,pha,ha}=surf();$('#ha').textContent=fr(ha,2)+' ha';$('#src').textContent=form.parc&&r.parcs.length?'Surface déclarée des parcelles RPG cochées':'Estimation par le trajet GPS';
+   const{r,pha,ha}=surf();$('#ha').textContent=fr(ha,2)+' ha';$('#src').textContent=form.parc?'Surface déclarée des parcelles RPG cochées ci-dessous':'Estimation par le trajet GPS (cochez des parcelles ci-dessous pour utiliser leur surface)';
    $('#dw').textContent=fr(r.work/1000,1)+' km';$('#dr').textContent=fr(r.road/1000,1)+' km';
-   $('#parcs').innerHTML=r.parcs.length?`<div class="prev" style="margin-top:12px"><b>Parcelles RPG traversées</b>${r.parcs.map(p=>`<div>${esc(p.nom)} : ${fr(p.ha,2)} ha, travaillée à ${Math.round(p.cov*100)} %</div>`).join('')}<label class="tick" style="margin-top:8px"><input type="checkbox" id="usep" ${form.parc?'checked':''}>Utiliser la surface des parcelles (${fr(pha,2)} ha)</label></div>`:'<p class="hint">Aucune parcelle RPG travaillée sur la période retenue.</p>';
-   $('#usep')&&($('#usep').onchange=()=>{form.parc=$('#usep').checked;upd()});drawTrack()};
+   $('#parcs').innerHTML=r.parcs.length?`<div class="prev" style="margin-top:12px"><b>Parcelles RPG traversées</b><p class="hint" style="margin:4px 0">Cochez les parcelles réellement travaillées : leur surface déclarée remplace l'estimation GPS.</p>${r.parcs.map(p=>`<label class="tick"><input type="checkbox" class="psel" value="${esc(p.nom)}" ${(form.psel||[]).includes(p.nom)?'checked':''}>${esc(p.nom)} : <b>${fr(p.ha,2)} ha</b>, trajet sur ${Math.round(p.cov*100)} %</label>`).join('')}${form.parc?`<p style="margin:6px 0 0"><b>Total retenu : ${fr(pha,2)} ha</b></p>`:''}</div>`:'<p class="hint">Aucune parcelle RPG travaillée sur la période retenue.</p>';
+   document.querySelectorAll('.psel').forEach(c=>c.onchange=()=>{form.psel=[...document.querySelectorAll('.psel:checked')].map(x=>x.value);upd()});drawTrack()};
   $('#ra').oninput=upd;$('#rb').oninput=upd;upd();trkRO.disconnect();trkRO.observe($('#trk'))}
  $('#ok').onclick=()=>{
   if(!dep&&m.pris!==S.me&&canRelay(m))relayQuiet(m);else if(!dep&&m.pris!==S.me)notify({to:[m.pris],title:m.nom+' : retour déclaré par '+S.me,body:'Un administrateur a déclaré le retour à votre place.'});const ed=JSON.parse(JSON.stringify(form.ed)),rq=$('#rq').value.trim(),lieu=resolveLieu($('#lieu').value);if(!lieu){toast('Position pas encore trouvée : patientez ou choisissez un lieu');return}
