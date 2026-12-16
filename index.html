@@ -309,11 +309,11 @@ function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;
  const pts=[];S.lieux.forEach(l=>{if(l.lat==null||l.lon==null)return;const here=S.machines.filter(m=>m.lieu===l.n),col=here.some(m=>m.etat==='pris')?'#d08a00':here.length?'#2e7d32':'#8a8a8a';
   L.circleMarker([l.lat,l.lon],{radius:here.length?11:6,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map)
    .bindTooltip(`<b>${esc(l.n)}</b>${here.slice(0,5).map(m=>`<br><span style="color:${m.etat==='pris'?'#b36b00':'#2e7d32'}">●</span> ${esc(m.nom)}${m.etat==='pris'?' <i>(utilisée)</i>':''}`).join('')}${here.length>5?`<br>+ ${here.length-5} autre${here.length>6?'s':''} (toucher)`:''}`,{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8],className:'cdbtip'})
-   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · utilisée par '+esc(m.pris||''):'')).join('<br>'):'Aucune machine ici'}<br><a href="${goUrl(l)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:700">🧭 S'y rendre (Maps)</a>`);
+   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · chez '+esc(m.prisSoc||socOf(m.pris||'')):'')).join('<br>'):'Aucune machine ici'}<br><a href="${goUrl(l)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:700">🧭 S'y rendre (Maps)</a>`);
   if(here.length||l.hangar)pts.push([l.lat,l.lon])});
  S.machines.filter(m=>m.pos&&!S.lieux.some(l=>l.n===m.lieu)).forEach(m=>{const col=m.etat==='pris'?'#d08a00':'#2e7d32';
   L.circleMarker([m.pos.lat,m.pos.lon],{radius:9,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map).bindTooltip(`<b>${esc(m.nom)}</b><br><span style="color:#666">${esc(m.lieu)}</span>`,{permanent:true,direction:'bottom',offset:[0,8],className:'cdbtip'})
-   .bindPopup(`<b>${esc(m.nom)}</b><br>${esc(m.lieu)}${m.etat==='pris'?'<br>Utilisée par '+esc(m.pris||''):''}<br><a href="${goUrl(m.pos)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:700">🧭 S'y rendre (Maps)</a>`);pts.push([m.pos.lat,m.pos.lon])});
+   .bindPopup(`<b>${esc(m.nom)}</b><br>${esc(m.lieu)}${m.etat==='pris'?'<br>Chez '+esc(m.prisSoc||socOf(m.pris||''))+' ('+esc(m.pris||'')+')':''}<br><a href="${goUrl(m.pos)}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-weight:700">🧭 S'y rendre (Maps)</a>`);pts.push([m.pos.lat,m.pos.lon])});
  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:15});setTimeout(()=>map.invalidateSize(),50)})
  .catch(()=>{el.innerHTML='<p class="hint" style="padding:12px">Carte indisponible sans réseau.</p>'})}
 
@@ -358,7 +358,7 @@ function bindEdu(a){a.querySelectorAll('[data-edu]').forEach(b=>b.onclick=()=>{v
  $('#chsoc')&&($('#chsoc').onclick=()=>{setSoc('');render()})}
 
 /* ---------- modifier son retour tant que personne n'a repris la machine ---------- */
-const canEditRet=m=>m&&m.etat==='libre'&&m.dernier===S.me&&!!S.me;
+const canEditRet=m=>m&&m.etat==='libre'&&!!S.me&&(m.dernier===S.me||!!m.dernierSoc&&socsOf(S.me).includes(m.dernierSoc));
 function retEdit(a){const m=M(view.id);if(!canEditRet(m)){view={v:'fiche',id:view.id};render();return}
  if(!form||form._r!==m.id)form={_r:m.id,ed:JSON.parse(JSON.stringify(m.ed||{})),rq:m.rq||'',lieu:m.lieu,pics:[]};
  a.innerHTML=`<h2>Modifier mon retour · ${esc(m.nom)}</h2><p class="prev">Possible tant que personne n'a repris le matériel.</p>
@@ -389,6 +389,20 @@ function hereOpt(sel){if(!sel)return;HERE=null;sel.addEventListener('change',()=
   ()=>{toast('Position refusée ou indisponible');sel.selectedIndex=0},{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
 const resolveLieu=v=>v==='@here'?(HERE?{n:'Position GPS du '+new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}),pos:{...HERE,d:TODAY}}:null):{n:v};
 function applyLieu(m,L){const keep=L.n===m.lieu&&m.pos;m.lieu=L.n;if(L.pos)m.pos=L.pos;else if(!keep)delete m.pos}
+
+/* ---------- emprunt partagé dans une société : relais entre membres ---------- */
+const sameTeam=(u,soc)=>u===S.me||socsOf(S.me).includes(soc||socOf(u))&&socsOf(u).includes(soc||socOf(u));
+const canRelay=m=>m&&m.etat==='pris'&&m.pris!==S.me&&!!m.prisSoc&&socsOf(S.me).includes(m.prisSoc);
+const relU=m=>(m.relais||[]).map(r=>r.u);
+function relay(m){m.relais=[...(m.relais||[]),{u:m.pris,d:(t=>iso(t)+'T'+t.toTimeString().slice(0,5))(new Date())}];const avant=m.pris;m.pris=S.me;
+ if(!m.compteur&&!(G&&G.m===m.id))gStart(m.id,false);save();notify({to:[avant],title:m.nom+' repris par '+S.me,body:'Le matériel continue sur le même emprunt ('+m.prisSoc+').'});toast('Vous avez repris '+m.nom+' : même emprunt, rien à refaire');render()}
+// le téléphone de celui qui a passé la main transmet sa surface GPS puis arrête le suivi
+function relayHandover(){if(!G||!G.m||G.sim)return;const m=M(G.m);if(!m||m.etat!=='pris'||m.pris===S.me)return;const r=(m.relais||[]).filter(x=>x.u===S.me&&x.ha==null).at(-1);
+ if(r&&!m.compteur&&G.pts&&G.pts.length>1){try{const t=G.pts.map(p=>({...p,t:p.t??0}));r.ha=+calc(t,0,1e12,m.largeur,m.vmin,m.vmax).ha.toFixed(2)}catch(e){}}gEnd();save()}
+function relaisHTML(m,dep){if(dep||!(m.relais||[]).length)return'';
+ return `<div class="card"><b>Emprunt partagé (${esc(m.prisSoc||'')})</b><p class="hint">Avant vous, le matériel a été utilisé sur ce même emprunt par :</p>${m.relais.map((r,i)=>`<div class="chk"><span>${esc(r.u)}<br><span class="sub">jusqu'au ${esc(r.d.slice(8,10)+'/'+r.d.slice(5,7)+' '+r.d.slice(11,16))}</span></span>${m.compteur?'':`<input class="rlh" data-i="${i}" type="number" step="0.01" min="0" inputmode="decimal" style="max-width:110px" value="${r.ha??''}" placeholder="ha" aria-label="Surface faite par ${esc(r.u)} (ha)">`}</div>`).join('')}
+ <p class="hint">${m.compteur?'Le compteur couvre tout l\'emprunt : rien à ajouter.':'La surface GPS de chacun est reprise automatiquement quand son téléphone a l\'appli ouverte ; sinon saisissez-la. Elle s\'ajoute à la vôtre.'}</p></div>`}
+const relHa=m=>{let s=0;document.querySelectorAll('.rlh').forEach(i=>{const v=parseFloat(i.value);if(!isNaN(v)){s+=v;(m.relais[+i.dataset.i]||{}).ha=v}});return s};
 
 /* ---------- admin : import Excel, e-mails des admins, sauvegarde ---------- */
 let imp=null;
@@ -508,7 +522,14 @@ async function openFile(path){const w=window.open('','_blank');const{data,error}
  if(error||!data){if(w)w.close();toast('Fichier pas encore disponible : il est peut-être encore sur le téléphone qui l\'a pris');return}if(w)w.location=data.signedUrl;else location.href=data.signedUrl}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-file]');if(!a)return;e.preventDefault();e.stopPropagation();openFile(a.dataset.file)},true);
 const blL=o=>(o.bl||[]).map((n,i)=>o.blf&&o.blf[i]?`<a href="#" data-file="${esc(o.blf[i])}">${esc(n)}</a>`:esc(n)).join(', ');
-const phL=m=>m.ph&&m.ph.p&&m.ph.p.length?`<p class="sub">Photos (${m.ph.dep?'départ':'retour'} du ${jour(m.ph.d)}, ${esc(m.ph.u)}) : ${m.ph.p.map((p,i)=>`<a href="#" data-file="${esc(p)}">photo ${i+1}</a>`).join(' · ')}</p>`:'';
+const phL=m=>m.ph&&m.ph.p&&m.ph.p.length?`<p class="sub" style="margin-bottom:4px">Photos (${m.ph.dep?'départ':'retour'} du ${jour(m.ph.d)}, ${esc(m.ph.u)}) : touchez pour agrandir</p><div class="phrow">${m.ph.p.map((p,i)=>`<a href="#" data-file="${esc(p)}" aria-label="Agrandir la photo ${i+1}"><img data-thumb="${esc(p)}" alt="Photo ${i+1}"></a>`).join('')}</div>`:'';
+const THC=new Map();
+async function hydrateThumbs(){const imgs=[...document.querySelectorAll('img[data-thumb]:not([src])')];if(!imgs.length||!SB)return;
+ const need=[...new Set(imgs.map(i=>i.dataset.thumb).filter(p=>!(THC.get(p)&&THC.get(p).e>Date.now())))];
+ if(need.length){try{const{data}=await SB.storage.from('cdb').createSignedUrls(need,3600);(data||[]).forEach(d=>{if(d&&d.signedUrl)THC.set(d.path,{u:d.signedUrl,e:Date.now()+3500e3})})}catch(e){}}
+ imgs.forEach(i=>{const c=THC.get(i.dataset.thumb);if(c)i.src=c.u;else{i.alt='en attente';i.classList.add('wait')}})}
+new MutationObserver(()=>{clearTimeout(hydrateThumbs.t);hydrateThumbs.t=setTimeout(hydrateThumbs,60)}).observe(document.documentElement,{childList:true,subtree:true});
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'.phrow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.phrow img{width:76px;height:76px;object-fit:cover;border-radius:8px;background:#e6ead9;display:block}.phrow img.wait{font-size:11px;color:#666}'}));
 addEventListener('online',()=>pump());setTimeout(()=>fqTx('readonly',st=>st.count()).then(n=>{FQ.n=n||0;netBar();pump()}).catch(()=>{}),1500);
 
 /* ---------- parcelles RPG (IGN, API Carto) autour du trajet GPS ---------- */
@@ -666,7 +687,7 @@ function cumul(rows){const o={};rows.forEach(r=>{const k=r.m+'|'+r.soc;(o[k]=o[k
 /* ---------- écrans ---------- */
 const TABS=[['mat','Matériel'],['carte','Carte'],['plan','Planning'],['admin','Admin']];
 const tabsHTML=t=>`<div class="tabs">${TABS.filter(x=>x[0]!=='admin'||isAdmin()).map(([k,l])=>`<button class="${t===k?'on':''}" data-t="${k}">${l}</button>`).join('')}</div>`;
-function planRows(m){const p=planning(m),now=m.etat==='pris'?`<div class="slot cur"><b>${esc(m.pris)}</b> · en cours, retour prévu ${jour(m.retour&&m.retour>TODAY?m.retour:add(TODAY,1))}</div>`:'';
+function planRows(m){const p=planning(m),now=m.etat==='pris'?`<div class="slot cur"><b>${esc(m.prisSoc||socOf(m.pris))}</b> · en cours, retour prévu ${jour(m.retour&&m.retour>TODAY?m.retour:add(TODAY,1))}</div>`:'';
  return now+(p.length?p.map(r=>`<div class="slot${r.u===S.me?' me':''}"><span class="rk">${r.rang}</span><span><b>${esc(r.u)}</b> · ${r.j} j · du ${jour(r.deb)} au ${jour(r.fin)}<br><span class="sub">${r.souh?'Souhaité le '+jour(r.souh)+(r.retard?' (décalé par une demande plus ancienne)':''):'Dès que possible'} · inscrit le ${jour(r.le)}</span></span></div>`).join(''):'<p class="hint">Aucune réservation.</p>')}
 const pbList=m=>m.qs.filter(x=>m.ed[x.id]&&m.ed[x.id].v==='pb').map(x=>esc(x.q)+(m.ed[x.id].r?` <i>(${esc(m.ed[x.id].r)})</i>`:''));
 
@@ -833,11 +854,12 @@ function render(){
   $('#ok').onclick=()=>{const n=$('#jn').value.trim(),acts=[...document.querySelectorAll('.ja:checked')].map(c=>c.value);let soc=$('#js').value;if(soc==='+')soc=$('#jsn').value.trim();
    if(!n||!soc){toast('Indiquez votre nom et votre société');return}if(!acts.length){toast('Choisissez au moins une activité');return}if(!$('#jc').value.trim()&&!(session&&session.user.email)){toast('Indiquez votre téléphone portable');return}if(S.users.some(u=>u.n===n)){toast('Ce nom existe déjà');return}
    S.users.push({n,tel:$('#jc').value.trim(),email:session&&session.user.email||'',socs:[soc],role:'',acts:[],attente:true});S.me=n;acts.forEach(x=>S.demandes.push({id:nid(),n,soc,act:x,le:TODAY}));save();view={v:'list'};render();notify({admins:acts,title:'Nouvelle demande d\'inscription',body:n+' ('+soc+') : '+acts.join(', ')});toast('Demande envoyée aux administrateurs')};return}
+ try{relayHandover()}catch(e){}
  if(view.v==='medr'){retEdit(a);return}
  if(view.v==='medit'){a.innerHTML=meditHTML();bindMedit();return}
  if(view.v==='list'){
   const tab=view.tab==='admin'&&!isAdmin()?'mat':view.tab||'mat';let body='';
-  if(tab==='mat'){const card=m=>{const f=premier(m);return `<button class="card mach" data-id="${esc(m.id)}"><span class="ico">${ICON}</span><span><h3>${esc(m.nom)}</h3><span class="sub">${esc(m.lieu)} · dernier : ${esc(m.dernier)}${m.resa.length?` · ${m.resa.length} réservation${m.resa.length>1?'s':''}`:''}</span></span>${!isMem(m.act)?'<span class="pill off">Non inscrit</span>':''}${m.panne?'<span class="pill pb">En panne</span>':''}<span class="pill ${m.etat}" ${!isMem(m.act)||m.panne?'hidden':''}>${m.etat==='libre'?(f&&f.deb<=TODAY?(f.u===S.me?'Votre tour':'Réservé'):'Disponible'):'Chez '+esc(m.pris)}</span></button>`};
+  if(tab==='mat'){const card=m=>{const f=premier(m);return `<button class="card mach" data-id="${esc(m.id)}"><span class="ico">${ICON}</span><span><h3>${esc(m.nom)}</h3><span class="sub">${esc(m.lieu)} · dernier : ${esc(m.dernier)}${m.resa.length?` · ${m.resa.length} réservation${m.resa.length>1?'s':''}`:''}</span></span>${!isMem(m.act)?'<span class="pill off">Non inscrit</span>':''}${m.panne?'<span class="pill pb">En panne</span>':''}<span class="pill ${m.etat}" ${!isMem(m.act)||m.panne?'hidden':''}>${m.etat==='libre'?(f&&f.deb<=TODAY?(f.u===S.me?'Votre tour':'Réservé'):'Disponible'):'Chez '+esc(m.prisSoc||socOf(m.pris))}</span></button>`};
    if(view.act){const ms=S.machines.filter(m=>m.act===view.act);body=`<button class="back" id="bk">‹ Toutes les activités</button><h2>${esc(view.act)}</h2>${isMem(view.act)?'':`<p class="warn">Vous n'êtes pas encore inscrit à cette activité.</p>`}`+(ms.map(card).join('')||'<p class="hint">Pas encore de matériel dans cette activité.</p>')}
    else{const chez=S.machines.filter(m=>m.pris===S.me),cnt={};S.usages.filter(x=>x.u===S.me).forEach(x=>cnt[x.m]=(cnt[x.m]||0)+1);
     const hab=S.machines.filter(m=>cnt[m.id]&&m.pris!==S.me&&isMem(m.act)).sort((a,b)=>cnt[b.id]-cnt[a.id]).slice(0,3);
@@ -845,7 +867,7 @@ function render(){
     body=(chez.length?`<h3 class="h3s">Chez moi en ce moment</h3>`+chez.map(card).join(''):'')+
     `<h3 class="h3s">Activités</h3><div class="acts-grid">${acts.map(x=>{const ms=S.machines.filter(m=>m.act===x),d=ms.filter(m=>m.etat==='libre').length;return `<button class="act-tile${isMem(x)?'':' off'}" data-act="${esc(x)}"><b>${esc(x)}</b><span class="sub">${ms.length} matériel${ms.length>1?'s':''} · ${d} dispo</span>${isMem(x)?'':'<span class="sub">Non inscrit</span>'}</button>`}).join('')}</div>`+
     (hab.length?`<h3 class="h3s">Mon matériel habituel</h3>`+hab.map(card).join(''):'')}}
-  if(tab==='carte')body=`<div class="card"><div class="fig" style="height:62vh;min-height:320px"><div id="map" style="position:absolute;inset:0"></div></div><div class="legend"><span><i style="background:var(--ok)"></i>Disponible</span><span><i style="background:var(--work)"></i>En cours d'utilisation</span></div></div>`+S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b><div class="sub">${esc(m.lieu)} · ${m.etat==='libre'?'déposé par '+esc(m.dernier):'utilisé par '+esc(m.pris)}</div></div>`).join('');
+  if(tab==='carte')body=`<div class="card"><div class="fig" style="height:62vh;min-height:320px"><div id="map" style="position:absolute;inset:0"></div></div><div class="legend"><span><i style="background:var(--ok)"></i>Disponible</span><span><i style="background:var(--work)"></i>En cours d'utilisation</span></div></div>`+S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b><div class="sub">${esc(m.lieu)} · ${m.etat==='libre'?'déposé par '+esc(m.dernierSoc||socOf(m.dernier)):'chez '+esc(m.prisSoc||socOf(m.pris))}</div></div>`).join('');
   if(tab==='plan'){const mes=S.machines.flatMap(m=>planning(m).filter(r=>r.u===S.me).map(r=>({...r,m})));
    body=`<div class="card"><b>Mes réservations</b>${mes.length?mes.map(r=>`<div class="slot me"><span class="rk">${r.rang}</span><span><b>${esc(r.m.nom)}</b><br>${jour(r.deb)} → ${jour(r.fin)} (${r.j} j)</span><button class="mini" data-del="${esc(r.m.id)}:${r.id}">Annuler</button></div>`).join(''):'<p class="hint">Aucune. Ouvrez une machine pour réserver.</p>'}</div>`+
    S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b>${planRows(m)}</div>`).join('')+`<p class="demo">Dates approximatives, calculées à partir du nombre de jours demandé par chacun.</p>`}
@@ -862,7 +884,7 @@ function render(){
   return}
  const m=M(view.id);
  if(view.v==='fiche'){
-  const mine=m.etat==='pris'&&m.pris===S.me,f=premier(m),bloque=m.etat==='libre'&&f&&f.u!==S.me&&f.deb<=TODAY,dejaResa=m.resa.some(r=>r.u===S.me);
+  const mine=m.etat==='pris'&&m.pris===S.me,f=premier(m),bloque=m.etat==='libre'&&f&&!sameTeam(f.u)&&f.deb<=TODAY,dejaResa=m.resa.some(r=>r.u===S.me);
   const hist=S.usages.filter(x=>x.m===m.id).sort((x,y)=>x.d<y.d?1:-1).slice(0,5),pbs=pbList(m);
   a.innerHTML=`<h2>${esc(m.nom)}</h2><div class="card"><div class="sub">${esc(m.act)}${m.largeur?' · largeur '+m.largeur+' m':''} · ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])}</div>
   <p><b>Lieu :</b> ${esc(m.lieu)}${(l=>l&&l.lat!=null?` · <a href="${goUrl(l)}" target="_blank" rel="noopener">🧭 S'y rendre</a>`:'')(S.lieux.find(x=>x.n===m.lieu)||m.pos)}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
@@ -870,7 +892,7 @@ function render(){
   ${m.panne?`<p class="warn"><b>En panne</b> depuis le ${jour(m.panne.d)} (${esc(m.panne.u)}) : ${esc(m.panne.t)}</p>`:''}
   ${aFaire(m).filter(x=>x.st==='late').map(x=>`<p class="warn"><b>Entretien à faire :</b> ${esc(x.p.t)} · ${x.txt}</p>`).join('')}
   <div class="card"><b>Planning prévisionnel</b>${planRows(m)}${dejaResa||!isMem(m.act)?'':`<button class="btn sec" id="resa">Réserver</button>`}</div>
-  ${!isMem(m.act)?(enAttente(m.act)?`<p class="warn">Votre demande d'inscription à l'activité ${esc(m.act)} attend la validation de son administrateur.</p>`:`<p class="warn">Pour réserver ou prendre ce matériel, il faut être inscrit à l'activité ${esc(m.act)}.</p><button class="btn" id="ask">Demander l'inscription à ${esc(m.act)}</button>`):m.etat==='libre'?(bloque?`<p class="warn">La demande de ${esc(f.u)} est antérieure à la vôtre et peut commencer aujourd'hui. Vous pouvez quand même prendre le matériel : l'appli vous demandera de le confirmer.</p>`:'')+`<button class="btn" id="take">Je prends ce matériel</button>`+(canEditRet(m)?`<button class="btn sec" id="medr">Modifier mon retour (lieu, état des lieux)</button>`:''):mine?`<button class="btn" id="back">Je rends ce matériel</button>`:`<p class="hint">Actuellement chez ${esc(m.pris)}.</p>`}
+  ${!isMem(m.act)?(enAttente(m.act)?`<p class="warn">Votre demande d'inscription à l'activité ${esc(m.act)} attend la validation de son administrateur.</p>`:`<p class="warn">Pour réserver ou prendre ce matériel, il faut être inscrit à l'activité ${esc(m.act)}.</p><button class="btn" id="ask">Demander l'inscription à ${esc(m.act)}</button>`):m.etat==='libre'?(bloque?`<p class="warn">La demande de ${esc(f.u)} est antérieure à la vôtre et peut commencer aujourd'hui. Vous pouvez quand même prendre le matériel : l'appli vous demandera de le confirmer.</p>`:'')+`<button class="btn" id="take">Je prends ce matériel</button>`+(canEditRet(m)?`<button class="btn sec" id="medr">Modifier mon retour (lieu, état des lieux)</button>`:''):mine?`<button class="btn" id="back">Je rends ce matériel</button>`:`<p class="hint">Actuellement chez <b>${esc(m.prisSoc||socOf(m.pris))}</b> (utilisé par ${esc(m.pris)}${(m.relais||[]).length?', après '+esc(relU(m).join(', ')):''}).</p>${canRelay(m)?`<button class="btn" id="relay">Je reprends ce matériel (même emprunt, ${esc(m.prisSoc)})</button><p class="hint">Pour un collègue ou un salarié de la même société : pas de nouvel état des lieux, tout est cumulé.</p>`:''}`}
   ${isMem(m.act)?'<button class="btn sec" id="rep">Déclarer une panne ou une réparation</button>':''}
   <div class="card" style="margin-top:12px"><b>Historique</b>${hist.map(h=>`<div class="hist">${esc(parse(h.d).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))} · ${esc(h.u)} · ${fr(h.q,dec(h.un))} ${esc(h.un)}</div>`).join('')||'<p class="hint">Pas encore d\'utilisation.</p>'}<button class="btn sec" id="carnet">Carnet d'entretien${aFaire(m).length?` <span class="cnt">${aFaire(m).length}</span>`:''}</button></div>
   <button class="btn sec" id="ret">Retour</button>`;
@@ -881,6 +903,7 @@ function render(){
   $('#resa')&&($('#resa').onclick=()=>{form={mode:'asap',souh:add(TODAY,7),j:1};view={v:'resa',id:m.id};render()});
   const edCopy=()=>JSON.parse(JSON.stringify(m.ed));
   $('#medr')&&($('#medr').onclick=()=>{form={};view={v:'medr',id:m.id};render();scrollTo(0,0)});
+  $('#relay')&&($('#relay').onclick=()=>relay(m));
   $('#take')&&($('#take').onclick=()=>{form={ed:edCopy(),photos:{},rq:m.rq,cpt:m.cpt,lieu:m.lieu};view={v:'dep',id:m.id};render()});
   $('#back')&&($('#back').onclick=()=>{form={ed:edCopy(),photos:{},rq:'',cpt:m.cpt,lieu:m.lieu,width:m.largeur,parc:false};if(!m.compteur){const real=G&&G.m===m.id;form.real=true;if(real&&G.pts.length>=2){gPause();form.track=G.pts.slice();form.base=G.start;form.lat0=G.lat0;form.lon0=G.lon0;const ff=form;loadRpg(ff,m).then(()=>{if(form===ff&&ff.rpg&&$('#ra'))$('#ra').dispatchEvent(new Event('input'))});if(form.track[0].t>0)form.track.unshift({...form.track[0],t:0})}else{if(real)gPause();form.noTrk=true;form.track=[{x:0,y:0,t:0},{x:0,y:0,t:60}];form.base=Date.now()}form.a=0;form.b=form.track.at(-1).t}view={v:'fin',id:m.id};render()});
   return}
@@ -973,7 +996,7 @@ function render(){
  if(dep&&mySocs.length>1)qHTML+=`<div class="card"><label for="soc">Pour quelle société utilisez-vous ce matériel ?</label><select id="soc"><option value="">Choisir la société</option>${mySocs.map(x=>`<option ${x===CUR_SOC()?'selected':''}>${esc(x)}</option>`).join('')}</select><p class="hint">Vous êtes dans plusieurs sociétés : l'utilisation sera facturée à celle-ci.</p></div>`;
  if(!dep&&m.prisSoc&&mySocs.length>1)qHTML+=`<p class="prev">Utilisation pour <b>${esc(m.prisSoc)}</b>.</p>`;
  if(dep)qHTML+=`<div class="card"><label for="jr">Retour prévu dans combien de jours ?</label><input id="jr" type="number" min="1" max="30" value="${myR?myR.j:1}" inputmode="numeric"><p class="hint">Sert au planning des suivants${myR?' (repris de votre réservation)':''}.</p></div>`;
- if(m.compteur)qHTML+=`<div class="card"><label for="cpt">Compteur ${dep?'au départ':'au retour'} (${esc(m.compteur)})</label><input id="cpt" type="number" step="0.1" inputmode="decimal" value="${form.cpt}"><p class="hint">${dep?'Compteur laissé par le précédent':'Compteur à votre départ'} : <b>${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}</b>${dep?' (proposé par défaut, corrigez s\'il ne correspond pas)':' : l\'utilisation facturée est la différence.'}</p></div>`;
+ qHTML+=relaisHTML(m,dep);if(m.compteur)qHTML+=`<div class="card"><label for="cpt">Compteur ${dep?'au départ':'au retour'} (${esc(m.compteur)})</label><input id="cpt" type="number" step="0.1" inputmode="decimal" value="${form.cpt}"><p class="hint">${dep?'Compteur laissé par le précédent':'Compteur à votre départ'} : <b>${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}</b>${dep?' (proposé par défaut, corrigez s\'il ne correspond pas)':' : l\'utilisation facturée est la différence.'}</p></div>`;
  else if(dep)qHTML+=`<div class="card"><b>Pas de compteur sur cet outil</b><p class="hint">Gardez l'appli ouverte, écran allumé, téléphone sur son support en cabine : le trajet GPS est enregistré jusqu'au retour, seulement pour calculer la surface, et supprimé 2 mois après. Vous pourrez ensuite choisir le début et la fin réels du travail.</p><p class="hint">Le téléphone va demander l'autorisation d'utiliser votre position : répondez « Autoriser ».</p></div>`;
  else{const end=form.track.at(-1).t;
   qHTML+=`<div class="card"><b>Surface travaillée</b><div class="big" id="ha"></div><p class="hint" id="src"></p>
@@ -1002,17 +1025,17 @@ function render(){
  $('#ok').onclick=()=>{
   const ed=JSON.parse(JSON.stringify(form.ed)),rq=$('#rq').value.trim(),lieu=resolveLieu($('#lieu').value);if(!lieu){toast('Position pas encore trouvée : patientez ou choisissez un lieu');return}
   if(dep&&$('#soc')&&!$('#soc').value){toast('Choisissez la société');$('#soc').focus();return}
-  if(dep&&!form.conf){const jr=Math.max(1,parseInt($('#jr').value)||1),avant=planning(m).filter(r=>r.u!==S.me&&r.deb<add(TODAY,jr)&&!(myR&&myR.rang<r.rang));
+  if(dep&&!form.conf){const jr=Math.max(1,parseInt($('#jr').value)||1),avant=planning(m).filter(r=>!sameTeam(r.u)&&r.deb<add(TODAY,jr)&&!(myR&&myR.rang<r.rang));
    if(avant.length){$('#conf').innerHTML=`<p><b>Demande${avant.length>1?'s':''} antérieure${avant.length>1?'s':''} à la vôtre</b><br>${avant.map(r=>`${esc(r.u)} : inscription le ${jour(r.le)}, début prévu ${jour(r.deb)}`).join('<br>')}</p><p>Votre utilisation de ${jr} j retardera ce tour. ${S.notif?(avant.length>1?'Ces personnes recevront':'Cette personne recevra')+' une notification.':'Pensez à '+(avant.length>1?'les':'la')+' prévenir.'}</p><button class="btn" id="cyes">Oui, je prends quand même</button><button class="btn sec" id="cno">Non, je ne prends pas</button>`;
     $('#conf').hidden=false;$('#conf').scrollIntoView({block:'center'});
     $('#cyes').onclick=()=>{form.conf=avant.map(r=>r.u);$('#ok').click()};$('#cno').onclick=()=>{view={v:'fiche',id:m.id};render()};return}}
   if(m.compteur){const c=parseFloat($('#cpt').value);if(isNaN(c)){toast('Indiquez le compteur');return}if(c<m.cpt){toast('Le compteur ne peut pas baisser');return}
-   if(!dep)S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),m:m.id,q:+(c-m.cpt).toFixed(2),un:m.compteur});m.cpt=c}
-  else if(!dep){const man=parseFloat($('#haM').value),{r,ha}=surf();if(form.noTrk&&isNaN(man)){toast('Indiquez la surface travaillée (ha)');$('#haM').focus();return}S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),m:m.id,q:+(isNaN(man)?ha:man).toFixed(2),un:'ha',est:form.noTrk?undefined:+r.ha.toFixed(2)})}
+   if(!dep)S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),...((m.relais||[]).length?{rel:relU(m)}:{}),m:m.id,q:+(c-m.cpt).toFixed(2),un:m.compteur});m.cpt=c}
+  else if(!dep){const man=parseFloat($('#haM').value),{r,ha}=surf();if(form.noTrk&&isNaN(man)){toast('Indiquez la surface travaillée (ha)');$('#haM').focus();return}S.usages.push({id:nid(),d:TODAY,u:S.me,soc:m.prisSoc||socOf(S.me),...((m.relais||[]).length?{rel:relU(m)}:{}),m:m.id,q:+((isNaN(man)?ha:man)+relHa(m)).toFixed(2),un:'ha',est:form.noTrk?undefined:+r.ha.toFixed(2)})}
   Object.assign(m,{ed,rq});applyLieu(m,lieu);if(form.pics&&form.pics.some(x=>x.f))m.ph={d:TODAY,u:S.me,dep:!!dep,p:queueFiles(form.pics.map(x=>x.f).filter(Boolean),'edl/'+m.id)};
   if(dep&&!m.compteur)gStart(m.id,false);
-  if(dep){m.etat='pris';m.pris=S.me;m.prisSoc=$('#soc')?$('#soc').value:(mySocs[0]||socOf(S.me));m.retour=add(TODAY,Math.max(1,parseInt($('#jr').value)||1));const i=m.resa.findIndex(r=>r.u===S.me);if(i>=0)m.resa.splice(i,1)}
-  else{if(!m.compteur&&G&&G.m===m.id)gEnd();m.etat='libre';m.dernier=S.me;delete m.pris;delete m.retour;delete m.prisSoc}
+  if(dep){m.etat='pris';m.pris=S.me;m.prisSoc=$('#soc')?$('#soc').value:(mySocs[0]||socOf(S.me));m.retour=add(TODAY,Math.max(1,parseInt($('#jr').value)||1));const i=(k=>k>=0?k:m.resa.findIndex(r=>sameTeam(r.u)))(m.resa.findIndex(r=>r.u===S.me));if(i>=0)m.resa.splice(i,1)}
+  else{if(!m.compteur&&G&&G.m===m.id)gEnd();m.etat='libre';m.dernier=S.me;m.dernierSoc=m.prisSoc||socOf(S.me);if(m.relais&&m.relais.length)m.dernierRel=relU(m);delete m.relais;delete m.pris;delete m.retour;delete m.prisSoc}
   save();const nx=!dep&&premier(m);if(nx)notify({to:[nx.u],title:m.nom+' est disponible',body:S.me+' l\'a rendu ('+m.lieu+'). C\'est votre tour.'});if(dep&&form.conf)notify({to:form.conf,title:m.nom+' pris par '+S.me,body:'Votre tour est décalé : retour prévu le '+jour(m.retour)+'.'});toast(dep?(form.conf?'Départ enregistré. '+canal()+form.conf.join(', '):'Départ enregistré'):nx?'Retour enregistré. '+canal()+nx.u:'Retour enregistré, merci !');view={v:'fiche',id:m.id};render()};
 }
 $('#who').onclick=()=>{const b=$('#who');if(!session||/dep|fin|resa|medit/.test(view.v))return;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Se déconnecter ?';setTimeout(()=>{b.dataset.c='';render()},4000);return}b.dataset.c='';signOut()};
