@@ -315,7 +315,7 @@ function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;
  const pts=[];S.lieux.forEach(l=>{if(l.lat==null||l.lon==null)return;const here=S.machines.filter(m=>m.lieu===l.n),col=here.some(m=>m.etat==='pris')?'#d08a00':here.length?'#2e7d32':'#8a8a8a';
   const mk=L.circleMarker([l.lat,l.lon],{radius:here.length?11:6,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map)
    .bindTooltip(`<b>${esc(l.n)}</b>${here.slice(0,5).map(m=>`<br><span style="color:${m.etat==='pris'?'#b36b00':'#2e7d32'}">●</span> <a href="#" data-mf="${esc(m.id)}">${esc(m.nom)}</a>${m.etat==='pris'?' <i>(utilisée)</i>':''}`).join('')}${here.length>5?`<br>+ ${here.length-5} autre${here.length>6?'s':''} (toucher)`:''}`,{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8],className:'cdbtip'})
-   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>`<a href="#" data-mf="${esc(m.id)}">`+machMini(m)+esc(m.nom)+'</a>'+(m.etat==='pris'?' · chez '+esc(m.prisSoc||socOf(m.pris||'')):'')).join('<br>'):'Aucune machine ici'}<br><a ${goAttr(l)} style="display:inline-block;margin-top:8px;font-weight:700">🧭 Y aller (ouvrir Maps)</a>`);tipTap(mk);
+   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>`<a href="#" data-mf="${esc(m.id)}">`+machMini(m)+esc(m.nom)+'</a>'+(m.panne?' · <b style="color:#c0392b">en panne</b>':'')+(m.etat==='pris'?' · chez '+esc(m.prisSoc||socOf(m.pris||'')):'')).join('<br>'):'Aucune machine ici'}<br><a ${goAttr(l)} style="display:inline-block;margin-top:8px;font-weight:700">🧭 Y aller (ouvrir Maps)</a>`);tipTap(mk);
   if(here.length||l.hangar)pts.push([l.lat,l.lon])});
  S.machines.filter(m=>m.pos&&!S.lieux.some(l=>l.n===m.lieu)).forEach(m=>{const col=m.etat==='pris'?'#d08a00':'#2e7d32';
   const mk=L.circleMarker([m.pos.lat,m.pos.lon],{radius:9,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map).bindTooltip(`<a href="#" data-mf="${esc(m.id)}"><b>${esc(m.nom)}</b></a><br><span style="color:#666">${esc(m.lieu)}</span>`,{permanent:true,direction:'bottom',offset:[0,8],className:'cdbtip'})
@@ -612,6 +612,24 @@ async function vapidInit(){const k=await crypto.subtle.generateKey({name:'ECDSA'
  const pub=b64u.enc(await crypto.subtle.exportKey('raw',k.publicKey)),priv=(await crypto.subtle.exportKey('jwk',k.privateKey)).d;
  const{data,error}=await SB.rpc('cdb_vapid_set',{pub,priv});return !error&&(data===true||(await SB.rpc('cdb_vapid_pub')).data)}
 
+/* ---------- panne : consultable par tous, date prévisionnelle de remise en route ---------- */
+const phRow=l=>l&&l.length?`<div class="phrow">${l.map((p,i)=>`<a href="#" data-file="${esc(p)}" aria-label="Agrandir la photo ${i+1}"><img data-thumb="${esc(p)}" alt="Photo ${i+1}"></a>`).join('')}</div>`:'';
+const canPrev=m=>m.panne&&(m.panne.u===S.me||(m.panne.soc&&socsOf(S.me).includes(m.panne.soc))||canAct(m.act));
+const prevTxt=p=>p&&p.prev?`Remise en route prévue le <b>${jour(p.prev)}</b>${p.prev<TODAY?' (date dépassée)':''}`:'Date de remise en route pas encore connue';
+const panPill=m=>`<span class="pill pb">En panne${m.panne.prev?' · prévue '+esc(parse(m.panne.prev).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})):''}</span>`;
+function panneBlock(m){const p=m.panne;if(!p)return '';
+ return `<div class="card" style="border:2px solid #c0392b"><b style="color:#c0392b">🔧 En panne</b><p style="margin:6px 0">${esc(p.t)}</p>
+ <p class="sub">Déclarée le ${jour(p.d)} par ${esc(p.u)}${p.soc?' ('+esc(p.soc)+')':''}</p>${phRow(p.ph)}
+ <p style="margin:8px 0 4px">${prevTxt(p)}</p>${canPrev(m)?`<div class="row"><input type="date" data-pprev="${esc(m.id)}" value="${esc(p.prev||'')}" aria-label="Date prévisionnelle de remise en route"></div><p class="hint">Vous pouvez corriger cette date à tout moment.</p>`:''}
+ ${(p.suivi||[]).length?`<details open><summary>Suivi (${p.suivi.length})</summary>${p.suivi.map(s=>`<div class="hist"><span class="sub">${jour(s.d)} · ${esc(s.u)}</span><br>${esc(s.t)}${phRow(s.ph)}</div>`).join('')}</details>`:''}</div>`}
+document.addEventListener('change',e=>{const i=e.target.closest&&e.target.closest('[data-pprev]');if(!i)return;const m=M(i.dataset.pprev);if(!m||!m.panne)return;
+ m.panne.prev=i.value||'';save();toast(i.value?'Date de remise en route enregistrée':'Date retirée');render()},true);
+const panneExtra=(m,f)=>`<div ${m.panne||f.panne?'':'hidden'} id="pxw" style="margin-top:10px"><label for="rprev">Remise en route prévue le</label><input type="date" id="rprev" value="${esc(f.prev||'')}" min="${TODAY}">
+ <label for="rph" style="margin-top:10px">Photos de la panne</label><label class="mini" for="rph" style="cursor:pointer;display:inline-block">📷 Ajouter des photos</label><input id="rph" type="file" accept="image/*" multiple hidden><div id="rphw">${phRow(f.pph)}</div>
+ <p class="hint">Tous les adhérents verront la panne, les photos et la date prévue sur la fiche de la machine.</p></div>`;
+function bindPanneExtra(f){const d=$('#rprev');if(d)d.onchange=()=>{f.prev=d.value};const r=$('#rpan');if(r)r.addEventListener('change',()=>{$('#pxw').hidden=!r.checked});
+ const i=$('#rph');if(i)i.onchange=()=>{const fs=[...(i.files||[])];if(!fs.length)return;const ps=queueFiles(fs,'pannes');fs.forEach((x,k)=>LPH.set(ps[k],URL.createObjectURL(x)));f.pph=(f.pph||[]).concat(ps);$('#rphw').innerHTML=phRow(f.pph);i.value=''}}
+
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2400)};
 const M=id=>S.machines.find(m=>m.id===id);
 const dd=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
@@ -886,7 +904,7 @@ function render(){
  if(view.v==='medit'){a.innerHTML=meditHTML();bindMedit();return}
  if(view.v==='list'){
   const tab=view.tab==='admin'&&!isAdmin()?'mat':view.tab||'mat';let body='';
-  if(tab==='mat'){const card=m=>{const f=premier(m);return `<button class="card mach" data-id="${esc(m.id)}">${machIco(m)}<span><h3>${esc(m.nom)}</h3><span class="sub">${esc(m.lieu)} · dernier : ${esc(m.dernier)}${m.resa.length?` · ${m.resa.length} réservation${m.resa.length>1?'s':''}`:''}</span></span>${!isMem(m.act)?'<span class="pill off">Non inscrit</span>':''}${m.panne?'<span class="pill pb">En panne</span>':''}<span class="pill ${m.etat}" ${!isMem(m.act)||m.panne?'hidden':''}>${m.etat==='libre'?(f&&f.deb<=TODAY?(f.u===S.me?'Votre tour':'Réservé'):'Disponible'):'Chez '+esc(m.prisSoc||socOf(m.pris))}</span></button>`};
+  if(tab==='mat'){const card=m=>{const f=premier(m);return `<button class="card mach" data-id="${esc(m.id)}">${machIco(m)}<span><h3>${esc(m.nom)}</h3><span class="sub">${esc(m.lieu)} · dernier : ${esc(m.dernier)}${m.resa.length?` · ${m.resa.length} réservation${m.resa.length>1?'s':''}`:''}</span></span>${!isMem(m.act)?'<span class="pill off">Non inscrit</span>':''}${m.panne?panPill(m):''}<span class="pill ${m.etat}" ${!isMem(m.act)||m.panne?'hidden':''}>${m.etat==='libre'?(f&&f.deb<=TODAY?(f.u===S.me?'Votre tour':'Réservé'):'Disponible'):'Chez '+esc(m.prisSoc||socOf(m.pris))}</span></button>`};
    if(view.act){const ms=S.machines.filter(m=>m.act===view.act);body=`<button class="back" id="bk">‹ Toutes les activités</button><h2>${esc(view.act)}</h2>${isMem(view.act)?'':`<p class="warn">${pasInscrit(view.act)}</p>`}`+(ms.map(card).join('')||'<p class="hint">Pas encore de matériel dans cette activité.</p>')}
    else{const chez=S.machines.filter(m=>m.pris===S.me),cnt={};S.usages.filter(x=>x.u===S.me).forEach(x=>cnt[x.m]=(cnt[x.m]||0)+1);
     const hab=S.machines.filter(m=>cnt[m.id]&&m.pris!==S.me&&isMem(m.act)).sort((a,b)=>cnt[b.id]-cnt[a.id]).slice(0,3);
@@ -916,7 +934,7 @@ function render(){
   a.innerHTML=`<h2>${esc(m.nom)}</h2><div class="card">${machBig(m)}<div class="sub">${esc(m.act)}${m.largeur?' · largeur '+m.largeur+' m':''} · environ ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])} <span title="Le coût réel est refacturé en fin d'année">(estimation, coût réel refacturé en fin d'année)</span></div>
   <p><b>Lieu :</b> ${esc(m.lieu)}${(l=>l&&l.lat!=null?` · <a ${goAttr(l)}>🧭 S'y rendre</a>`:'')(S.lieux.find(x=>x.n===m.lieu)||m.pos)}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
   <p><b>Dernier état des lieux :</b> ${pbs.length?pbs.join(' ; '):'tout est bon'}${m.rq?`<br><i>« ${esc(m.rq)} »</i>`:''}</p>${phL(m)}</div>
-  ${m.panne?`<p class="warn"><b>En panne</b> depuis le ${jour(m.panne.d)} (${esc(m.panne.u)}) : ${esc(m.panne.t)}</p>`:''}
+  ${panneBlock(m)}
   ${aFaire(m).filter(x=>x.st==='late').map(x=>`<p class="warn"><b>Entretien à faire :</b> ${esc(x.p.t)} · ${x.txt}</p>`).join('')}
   <div class="card"><b>Planning prévisionnel</b>${planRows(m)}${dejaResa||!isMem(m.act)?'':`<button class="btn sec" id="resa">Réserver</button>`}</div>
   ${!isMem(m.act)?(enAttente(m.act)?`<p class="warn">Votre demande d'inscription à l'activité ${esc(m.act)} attend la validation de son administrateur.</p>`:`<p class="warn">${pasInscrit(m.act)}</p><button class="btn" id="ask">Demander l'inscription à ${esc(m.act)}</button>`):m.etat==='libre'?(bloque?`<p class="warn">La demande de ${esc(f.u)} est antérieure à la vôtre et peut commencer aujourd'hui. Vous pouvez quand même prendre le matériel : l'appli vous demandera de le confirmer.</p>`:'')+`<button class="btn" id="take">Je prends ce matériel</button>`+(canEditRet(m)?`<button class="btn sec" id="medr">Modifier mon retour (lieu, état des lieux)</button>`:''):mine?`${m.pris!==S.me?`<p class="hint">Sorti pour <b>${esc(m.prisSoc)}</b>, actuellement utilisé par ${esc(m.pris)}</p>`:''}${m.pris!==S.me&&!canRelay(m)?`<p class="hint">Vous êtes administrateur de ${esc(m.act)} : vous pouvez déclarer le retour à la place de ${esc(m.pris)} (oubli, téléphone cassé…).</p>`:''}<button class="btn" id="back">${m.pris===S.me||canRelay(m)?'Je rends ce matériel':'Déclarer le retour à la place de '+esc(m.pris)}</button>${m.pris!==S.me&&canRelay(m)?`<button class="btn sec" id="relay">Je reprends ce matériel (même emprunt)</button>`:''}`:`<p class="hint">Actuellement chez <b>${esc(m.prisSoc||socOf(m.pris))}</b> (utilisé par ${esc(m.pris)}${(m.relais||[]).length?', après '+esc(relU(m).join(', ')):''}).</p>${canRelay(m)?`<button class="btn" id="relay">Je reprends ce matériel (même emprunt, ${esc(m.prisSoc)})</button><p class="hint">Pour un collègue ou un salarié de la même société : pas de nouvel état des lieux, tout est cumulé.</p>`:''}`}
@@ -926,7 +944,7 @@ function render(){
   $('#ret').onclick=()=>{view={v:'list',tab:'mat',act:view.from};render()};
   $('#carnet').onclick=()=>{view={v:'carnet',id:m.id,back:{...view}};render();scrollTo(0,0)};
   $('#ask')&&($('#ask').onclick=()=>{S.demandes.push({id:nid(),n:S.me,soc:socsOf(S.me)[0],act:m.act,le:TODAY});save();render();notify({admins:[m.act],title:'Inscription à valider',body:S.me+' demande à rejoindre '+m.act+'.'});toast('Demande envoyée à l\'administrateur '+m.act)});
-  $('#rep')&&($('#rep').onclick=()=>{form={desc:'',pieces:[{f:'',mt:'',nbl:'',par:'cuma',bl:[]}],h:'',panne:!!m.panne,fini:false};view={v:'rep',id:m.id};render()});
+  $('#rep')&&($('#rep').onclick=()=>{form={desc:'',pieces:[{f:'',mt:'',nbl:'',par:'cuma',bl:[]}],h:'',panne:!!m.panne,fini:false,prev:(m.panne&&m.panne.prev)||'',pph:[]};view={v:'rep',id:m.id};render()});
   $('#resa')&&($('#resa').onclick=()=>{form={mode:'asap',souh:add(TODAY,7),j:1};view={v:'resa',id:m.id};render()});
   const edCopy=()=>JSON.parse(JSON.stringify(m.ed));
   $('#medr')&&($('#medr').onclick=()=>{form={};view={v:'medr',id:m.id};render();scrollTo(0,0)});
@@ -971,7 +989,7 @@ function render(){
   const sync=()=>{f.desc=$('#rd').value;f.h=$('#rh').value;f.pieces.forEach((p,k)=>{p.f=$('#pf'+k).value;p.mt=$('#pm'+k).value;p.nbl=$('#pn'+k).value;p.par=$('#pp'+k).value})};
   a.innerHTML=`<h2>Panne ou réparation · ${esc(m.nom)}</h2>
   <div class="card"><label for="rd">Qu'est-ce qui s'est passé ?</label><textarea id="rd" rows="3" placeholder="ex. Courroie cassée, remplacée">${esc(f.desc)}</textarea>
-  ${m.panne?`<label class="tick" style="margin-top:12px"><input type="checkbox" id="rfin" ${f.fini?'checked':''}>Réparation terminée, la machine est de nouveau utilisable</label>`:`<label class="tick" style="margin-top:12px"><input type="checkbox" id="rpan" ${f.panne?'checked':''}>La machine est immobilisée en attendant la réparation</label>`}</div>
+  ${m.panne?`<label class="tick" style="margin-top:12px"><input type="checkbox" id="rfin" ${f.fini?'checked':''}>Réparation terminée, la machine est de nouveau utilisable</label>`:`<label class="tick" style="margin-top:12px"><input type="checkbox" id="rpan" ${f.panne?'checked':''}>La machine est immobilisée en attendant la réparation</label>`}${panneExtra(m,f)}</div>
   <div class="card"><b>Pièces achetées</b>${f.pieces.map((p,k)=>`<div class="qbox"><div class="row"><div><label for="pf${k}">Fournisseur</label><input id="pf${k}" value="${esc(p.f)}"></div><div><label for="pm${k}">Montant TTC (€)</label><input id="pm${k}" type="number" step="0.01" inputmode="decimal" value="${esc(p.mt)}"></div></div>
    <div class="row"><div><label for="pn${k}">N° de BL</label><input id="pn${k}" value="${esc(p.nbl)}"></div><div><label for="pp${k}">Payé par</label><select id="pp${k}"><option value="cuma" ${p.par==='cuma'?'selected':''}>Compte CUMA</option><option value="moi" ${p.par==='moi'?'selected':''}>Moi (avance)</option></select></div></div>
    <label class="cam wide" style="margin-top:10px"><input type="file" data-bl="${k}" accept="image/*,application/pdf" multiple><span>${p.bl.length?'BL joint : '+blL(p):'Joindre le bon de livraison (photo ou PDF)'}</span></label>${f.pieces.length>1?`<button class="mini" data-pdel="${k}" style="margin-top:8px">Retirer cette pièce</button>`:''}</div>`).join('')}
@@ -982,7 +1000,7 @@ function render(){
   a.querySelectorAll('[data-bl]').forEach(i=>i.onchange=()=>{sync();const P=f.pieces[i.dataset.bl];P.blF=[...i.files];P.blp=null;P.bl=P.blF.map(x=>x.name);render()});
   a.querySelectorAll('[data-pdel]').forEach(b=>b.onclick=()=>{sync();f.pieces.splice(b.dataset.pdel,1);render()});
   $('#padd').onclick=()=>{sync();f.pieces.push({f:'',mt:'',nbl:'',par:'cuma',bl:[]});render()};
-  $('#rpan')&&($('#rpan').onchange=()=>{f.panne=$('#rpan').checked});$('#rfin')&&($('#rfin').onchange=()=>{f.fini=$('#rfin').checked});
+  $('#rpan')&&($('#rpan').onchange=()=>{f.panne=$('#rpan').checked});$('#rfin')&&($('#rfin').onchange=()=>{f.fini=$('#rfin').checked});bindPanneExtra(f);
   $('#cancel').onclick=()=>{view={v:'fiche',id:m.id};render()};
   $('#ok').onclick=()=>{sync();if(!f.desc.trim()){toast('Décrivez la panne ou la réparation');$('#rd').focus();return}
    const pieces=f.pieces.filter(p=>p.f.trim()||parseFloat(p.mt)>0).map(p=>({f:p.f.trim()||'Fournisseur non précisé',mt:parseFloat(p.mt)||0,nbl:p.nbl.trim(),par:p.par,bl:p.bl,blf:p.blp=p.blp||queueFiles(p.blF||[],'bl'),fac:''}));
@@ -990,7 +1008,7 @@ function render(){
    if($('#rs')&&!$('#rs').value){toast('Choisissez la société');return}
    const h=Math.max(0,parseFloat(f.h)||0),soc=$('#rs')?$('#rs').value:(ms[0]||socOf(S.me));
    if(pieces.length||h)S.reps.push({id:nid(),m:m.id,u:S.me,soc,d:TODAY,cpt:m.compteur?m.cpt:undefined,desc:f.desc.trim(),pieces,h,st:'attente'});
-   if(!m.panne&&f.panne)m.panne={d:TODAY,u:S.me,t:f.desc.trim()};if(m.panne&&f.fini)delete m.panne;
+   if(!m.panne&&f.panne)m.panne={d:TODAY,u:S.me,soc,t:f.desc.trim(),prev:f.prev||'',ph:f.pph||[],suivi:[]};else if(m.panne&&!f.fini){m.panne.prev=f.prev||'';m.panne.suivi=(m.panne.suivi||[]).concat([{d:TODAY,u:S.me,t:f.desc.trim(),ph:f.pph||[]}])}if(m.panne&&f.fini)delete m.panne;
    save();if(pieces.length||h)notify({admins:[m.act],title:'Réparation à valider',body:S.me+' · '+m.nom+' : '+f.desc.trim().slice(0,80)});toast(pieces.length||h?'Envoyé à l\'admin '+m.act+' pour validation':(m.panne?'Panne signalée':'Machine remise en service'));view={v:'fiche',id:m.id};render()};
   function b_ask(){if(f.blOk)return false;f.blOk=true;toast('Un achat n\'a pas de BL joint. Touchez encore pour envoyer quand même.');return true}
   return}
