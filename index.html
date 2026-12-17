@@ -311,11 +311,11 @@ function drawMap(el){if(!el)return;loadLF().then(()=>{if(!el.isConnected)return;
  const pts=[];S.lieux.forEach(l=>{if(l.lat==null||l.lon==null)return;const here=S.machines.filter(m=>m.lieu===l.n),col=here.some(m=>m.etat==='pris')?'#d08a00':here.length?'#2e7d32':'#8a8a8a';
   L.circleMarker([l.lat,l.lon],{radius:here.length?11:6,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map)
    .bindTooltip(`<b>${esc(l.n)}</b>${here.slice(0,5).map(m=>`<br><span style="color:${m.etat==='pris'?'#b36b00':'#2e7d32'}">●</span> ${esc(m.nom)}${m.etat==='pris'?' <i>(utilisée)</i>':''}`).join('')}${here.length>5?`<br>+ ${here.length-5} autre${here.length>6?'s':''} (toucher)`:''}`,{permanent:here.length>0||!!l.hangar,direction:'bottom',offset:[0,8],className:'cdbtip'})
-   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>esc(m.nom)+(m.etat==='pris'?' · chez '+esc(m.prisSoc||socOf(m.pris||'')):'')).join('<br>'):'Aucune machine ici'}<br><a ${goAttr(l)} style="display:inline-block;margin-top:8px;font-weight:700">🧭 Y aller (ouvrir Maps)</a>`);
+   .bindPopup(`<b>${esc(l.n)}</b>${l.hangar?' · hangar CUMA':''}<br>${here.length?here.map(m=>machMini(m)+esc(m.nom)+(m.etat==='pris'?' · chez '+esc(m.prisSoc||socOf(m.pris||'')):'')).join('<br>'):'Aucune machine ici'}<br><a ${goAttr(l)} style="display:inline-block;margin-top:8px;font-weight:700">🧭 Y aller (ouvrir Maps)</a>`);
   if(here.length||l.hangar)pts.push([l.lat,l.lon])});
  S.machines.filter(m=>m.pos&&!S.lieux.some(l=>l.n===m.lieu)).forEach(m=>{const col=m.etat==='pris'?'#d08a00':'#2e7d32';
   L.circleMarker([m.pos.lat,m.pos.lon],{radius:9,color:'#fff',weight:2,fillColor:col,fillOpacity:.95}).addTo(map).bindTooltip(`<b>${esc(m.nom)}</b><br><span style="color:#666">${esc(m.lieu)}</span>`,{permanent:true,direction:'bottom',offset:[0,8],className:'cdbtip'})
-   .bindPopup(`<b>${esc(m.nom)}</b><br>${esc(m.lieu)}${m.etat==='pris'?'<br>Chez '+esc(m.prisSoc||socOf(m.pris||''))+' ('+esc(m.pris||'')+')':''}<br><a ${goAttr(m.pos)} style="display:inline-block;margin-top:8px;font-weight:700">🧭 Y aller (ouvrir Maps)</a>`);pts.push([m.pos.lat,m.pos.lon])});
+   .bindPopup(`${machMini(m)}<b>${esc(m.nom)}</b><br>${esc(m.lieu)}${m.etat==='pris'?'<br>Chez '+esc(m.prisSoc||socOf(m.pris||''))+' ('+esc(m.pris||'')+')':''}<br><a ${goAttr(m.pos)} style="display:inline-block;margin-top:8px;font-weight:700">🧭 Y aller (ouvrir Maps)</a>`);pts.push([m.pos.lat,m.pos.lon])});
  if(pts.length>1)map.fitBounds(pts,{padding:[30,30],maxZoom:15});setTimeout(()=>map.invalidateSize(),50)})
  .catch(()=>{el.innerHTML='<p class="hint" style="padding:12px">Carte indisponible sans réseau.</p>'})}
 
@@ -532,13 +532,27 @@ async function openFile(path){const w=window.open('','_blank');const{data,error}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-file]');if(!a)return;e.preventDefault();e.stopPropagation();openFile(a.dataset.file)},true);
 const blL=o=>(o.bl||[]).map((n,i)=>o.blf&&o.blf[i]?`<a href="#" data-file="${esc(o.blf[i])}">${esc(n)}</a>`:esc(n)).join(', ');
 const phL=m=>m.ph&&m.ph.p&&m.ph.p.length?`<p class="sub" style="margin-bottom:4px">Photos (${m.ph.dep?'départ':'retour'} du ${jour(m.ph.d)}, ${esc(m.ph.u)}) : touchez pour agrandir</p><div class="phrow">${m.ph.p.map((p,i)=>`<a href="#" data-file="${esc(p)}" aria-label="Agrandir la photo ${i+1}"><img data-thumb="${esc(p)}" alt="Photo ${i+1}"></a>`).join('')}</div>`:'';
-const THC=new Map();
-async function hydrateThumbs(){const imgs=[...document.querySelectorAll('img[data-thumb]:not([src])')];if(!imgs.length||!SB)return;
+const THC=new Map(),LPH=new Map();
+/* ---------- photo de la machine (remplace l'icône ; icône en repli) ---------- */
+const machIco=m=>`<span class="ico">${m&&m.photo?`<img data-thumb="${esc(m.photo)}" data-fb="ico" alt="">`:ICON}</span>`;
+const machBig=m=>m&&m.photo?`<img data-thumb="${esc(m.photo)}" data-fb="rm" class="mphb" alt="Photo de ${esc(m.nom)}">`:'';
+const machMini=m=>m&&m.photo?`<img data-thumb="${esc(m.photo)}" data-fb="rm" class="mpp" alt="">`:'';
+async function shrinkTo(f,max){try{const bm=await createImageBitmap(f),k=Math.min(1,max/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+ const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.8));return b?new File([b],'photo.jpg',{type:'image/jpeg'}):f}catch(e){return f}}
+const machPhotoField=f=>`<label>Photo de la machine</label><div id="mphw">${f.photo?machBig(f):'<p class="hint">Pas de photo : l\'icône est affichée à la place.</p>'}</div>
+ <div class="row" style="margin-top:6px"><label class="mini" for="mph" style="cursor:pointer;text-align:center">📷 ${f.photo?'Changer la photo':'Ajouter une photo'}</label><input id="mph" type="file" accept="image/*" hidden>${f.photo?'<button class="mini" id="mphx" type="button">Retirer la photo</button>':''}</div>`;
+function bindMachPhoto(f){const i=$('#mph');if(i)i.onchange=async()=>{const fi=i.files&&i.files[0];if(!fi)return;toast('Photo en préparation…');
+  const sm=await shrinkTo(fi,900),[path]=queueFiles([sm],'machines');LPH.set(path,URL.createObjectURL(sm));f.photo=path;
+  $('#mphw').innerHTML=machBig(f);i.previousElementSibling.textContent='📷 Changer la photo';toast('Photo ajoutée : enregistrez la machine')};
+ const x=$('#mphx');if(x)x.onclick=()=>{f.photo='';$('#mphw').innerHTML='<p class="hint">Photo retirée : enregistrez la machine.</p>';x.remove()}}
+async function hydrateThumbs(){const imgs=[...document.querySelectorAll('img[data-thumb]:not([src])')];if(!imgs.length)return;
+ imgs.forEach(i=>{const l=LPH.get(i.dataset.thumb);if(l)i.src=l});if(!SB)return;
  const need=[...new Set(imgs.map(i=>i.dataset.thumb).filter(p=>!(THC.get(p)&&THC.get(p).e>Date.now())))];
  if(need.length){try{const{data}=await SB.storage.from('cdb').createSignedUrls(need,3600);(data||[]).forEach(d=>{if(d&&d.signedUrl)THC.set(d.path,{u:d.signedUrl,e:Date.now()+3500e3})})}catch(e){}}
- imgs.forEach(i=>{const c=THC.get(i.dataset.thumb);if(c)i.src=c.u;else{i.alt='en attente';i.classList.add('wait')}})}
+ imgs.forEach(i=>{if(i.getAttribute('src'))return;const c=THC.get(i.dataset.thumb);if(c){i.src=c.u;if(i.dataset.fb)i.onerror=()=>phFail(i)}else if(i.dataset.fb)phFail(i);else{i.alt='en attente';i.classList.add('wait')}})}
+function phFail(i){if(i.dataset.fb==='ico'){const t=document.createElement('span');t.innerHTML=ICON;i.replaceWith(t.firstChild)}else i.remove()}
 new MutationObserver(()=>{clearTimeout(hydrateThumbs.t);hydrateThumbs.t=setTimeout(hydrateThumbs,60)}).observe(document.documentElement,{childList:true,subtree:true});
-document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'.phrow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.phrow img{width:76px;height:76px;object-fit:cover;border-radius:8px;background:#e6ead9;display:block}.phrow img.wait{font-size:11px;color:#666}'}));
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'.phrow{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.phrow img{width:76px;height:76px;object-fit:cover;border-radius:8px;background:#e6ead9;display:block}.phrow img.wait{font-size:11px;color:#666}.ico{overflow:hidden}.ico img{width:100%;height:100%;object-fit:cover;display:block}.mphb{width:100%;max-height:220px;object-fit:cover;border-radius:10px;display:block;margin:4px 0 8px;background:#e6ead9}.mpp{width:64px;height:48px;object-fit:cover;border-radius:6px;float:left;margin:0 8px 4px 0}'}));
 addEventListener('online',()=>pump());setTimeout(()=>fqTx('readonly',st=>st.count()).then(n=>{FQ.n=n||0;netBar();pump()}).catch(()=>{}),1500);
 
 /* ---------- parcelles RPG (IGN, API Carto) autour du trajet GPS ---------- */
@@ -791,7 +805,7 @@ function meditHTML(){const f=form,acts=S.acts.filter(canAct);if(f.lieu==null)f.l
  <div><label for="mc">Comptage</label><select id="mc"><option value="h" ${f.compteur==='h'?'selected':''}>Heures</option><option value="voyages" ${f.compteur==='voyages'?'selected':''}>Voyages</option><option value="unités" ${f.compteur==='unités'?'selected':''}>Unités (compteur relevé)</option><option value="" ${!f.compteur?'selected':''}>Surface GPS</option></select></div></div>
  <label for="mlieu">Emplacement actuel</label><select id="mlieu">${S.lieux.map(l=>`<option value="${esc(l.n)}" ${l.n===f.lieu?'selected':''}>${esc(l.n)}${l.hangar?' (hangar CUMA)':''}</option>`).join('')}<option value="+" ${f.lieu==='+'?'selected':''}>Autre emplacement…</option></select>
  <div id="mlw" ${f.lieu==='+'?'':'hidden'}><input id="mln" value="${esc(f.lnN||'')}" placeholder="Nom (ex. Ferme Dupont)" aria-label="Nom du nouvel emplacement" style="margin-top:8px"><div class="row" style="margin-top:8px"><input id="mlc" value="${esc(f.lnC||'')}" placeholder="Lien Google Maps ou « lat, lon »" aria-label="Coordonnées du nouvel emplacement"><button class="mini" id="mlhere" type="button">📍 Ici</button></div></div>
- <p class="hint">Par défaut le hangar de la CUMA. Corrigez ici si la machine n'est pas là où l'appli l'indique.</p>
+ <p class="hint">Par défaut le hangar de la CUMA. Corrigez ici si la machine n'est pas là où l'appli l'indique.</p>${machPhotoField(f)}
  <div class="row"><div><label for="mt">Tarif (€/${esc(UNIT[unitOf(f)])})</label><input id="mt" type="number" step="0.1" inputmode="decimal" value="${f.tarif}"></div><div ${f.compteur?'':'hidden'} id="cw"><label for="mcpt">Compteur actuel (${esc(f.compteur||'h')})</label><input id="mcpt" type="number" step="0.1" min="0" inputmode="decimal" value="${f.cpt??0}" ${f.id&&M(f.id)&&M(f.id).etat==='pris'?'disabled title="Machine en cours d\'utilisation"':''}></div><div ${f.compteur?'hidden':''} id="lw"><label for="ml">Largeur (m)</label><input id="ml" type="number" step="0.1" inputmode="decimal" value="${f.largeur||''}"></div></div>
  <div id="vw" ${f.compteur?'hidden':''}><label>Vitesse de travail retenue (km/h)</label><div class="row"><input id="v1" type="number" step="0.5" inputmode="decimal" value="${f.vmin}" aria-label="Vitesse minimum"><input id="v2" type="number" step="0.5" inputmode="decimal" value="${f.vmax}" aria-label="Vitesse maximum"></div><p class="hint">En dessous : arrêt ou manœuvre. Au-dessus : route. Par défaut 5 à 15 km/h.</p></div></div>
  <div class="card"><b>Fiche d'état des lieux</b><p class="hint">Chaque question se répond par Bon ou Problème, avec un commentaire libre. Les photos s'ajoutent en fin de formulaire.</p>
@@ -802,7 +816,7 @@ function meditHTML(){const f=form,acts=S.acts.filter(canAct);if(f.lieu==null)f.l
  ${(f.plan||[]).map((p,i)=>`<div class="qbox"><input value="${esc(p.t)}" data-pt="${i}" aria-label="Entretien ${i+1}"><div class="row" style="margin-top:8px;align-items:center"><span class="sub" style="flex:none">tous les</span><input type="number" min="1" inputmode="numeric" value="${p.every}" data-pe="${i}" aria-label="Intervalle"><select data-pu="${i}" aria-label="Unité">${f.compteur?`<option value="cpt" ${p.u==='cpt'?'selected':''}>${esc(f.compteur)}</option>`:''}<option value="j" ${p.u!=='cpt'||!f.compteur?'selected':''}>jours</option></select><button class="mini" data-pd="${i}" aria-label="Supprimer">✕</button></div></div>`).join('')}
  <button class="btn sec" id="padd2">Ajouter un entretien programmé</button></div>
  <button class="btn" id="ok">Enregistrer</button>${f.id&&isGen()?'<button class="btn sec" id="del">Supprimer la machine</button>':''}<button class="btn sec" id="cancel">Annuler</button>`}
-function bindMedit(){
+function bindMedit(){bindMachPhoto(form);
  const f=form,sync=()=>{f.nom=$('#mn').value;if($('#mcpt')){const c=parseFloat($('#mcpt').value);f.cpt=isNaN(c)?0:c}f.lieu=$('#mlieu').value;f.lnN=$('#mln').value;f.lnC=$('#mlc').value;f.act=$('#ma').value;f.compteur=$('#mc').value;f.tarif=parseFloat($('#mt').value)||0;f.largeur=parseFloat($('#ml').value)||0;f.vmin=parseFloat($('#v1').value);f.vmax=parseFloat($('#v2').value);document.querySelectorAll('[data-q]').forEach(i=>f.qs[i.dataset.q].q=i.value);f.plan=f.plan||[];document.querySelectorAll('[data-pt]').forEach(i=>{const p=f.plan[i.dataset.pt];p.t=i.value;p.every=parseInt($(`[data-pe="${i.dataset.pt}"]`).value)||p.every;p.u=$(`[data-pu="${i.dataset.pt}"]`).value})};
  document.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{sync();f.plan.splice(b.dataset.pd,1);render()});
  $('#padd2').onclick=()=>{sync();f.plan.push({id:'p'+(nid()),t:'',every:f.compteur?250:365,u:f.compteur?'cpt':'j'});render();const l=document.querySelectorAll('[data-pt]');l[l.length-1].focus()};
@@ -820,8 +834,8 @@ function bindMedit(){
   let li=f.lieu;if(li==='+'){const n=(f.lnN||'').trim(),c=coordsOf(f.lnC||'');if(!n){toast('Donnez un nom au nouvel emplacement');return}if(!c){toast('Coordonnées introuvables : touchez « 📍 Ici » ou collez un lien Google Maps');return}
    const ex=S.lieux.find(l=>l.n.toLowerCase()===n.toLowerCase());if(ex)li=ex.n;else{S.lieux.push({n,lat:c.lat,lon:c.lon,hangar:false});li=n}}if(!li)li=(hangar()||{}).n||'';
   f.qs=f.qs.filter(x=>x.q.trim());f.plan=(f.plan||[]).filter(p=>p.t.trim()).map(p=>({...p,t:p.t.trim(),u:f.compteur?p.u:'j'}));
-  if(f.id){const m=M(f.id);if(m.compteur===f.compteur&&f.compteur&&m.etat!=='pris'&&f.cpt!=null&&f.cpt>=0)m.cpt=f.cpt;Object.assign(m,{lieu:li||m.lieu,nom:f.nom.trim(),act:f.act,compteur:f.compteur,tarif:f.tarif,largeur:f.compteur?0:f.largeur,vmin:f.vmin,vmax:f.vmax,qs:f.qs,plan:f.plan});f.qs.forEach(x=>{if(!m.ed[x.id])m.ed[x.id]={v:'ok',r:''}})}
-  else S.machines.push({id:'m'+(nid()),nom:f.nom.trim(),act:f.act,compteur:f.compteur,largeur:f.compteur?0:f.largeur,vmin:f.vmin||5,vmax:f.vmax||15,tarif:f.tarif,etat:'libre',lieu:li,dernier:'—',cpt:f.compteur?(f.cpt||0):0,qs:f.qs,plan:f.plan,ed:ED(f.qs),rq:'',resa:[]});
+  if(f.id){const m=M(f.id);if(m.compteur===f.compteur&&f.compteur&&m.etat!=='pris'&&f.cpt!=null&&f.cpt>=0)m.cpt=f.cpt;Object.assign(m,{photo:f.photo||'',lieu:li||m.lieu,nom:f.nom.trim(),act:f.act,compteur:f.compteur,tarif:f.tarif,largeur:f.compteur?0:f.largeur,vmin:f.vmin,vmax:f.vmax,qs:f.qs,plan:f.plan});f.qs.forEach(x=>{if(!m.ed[x.id])m.ed[x.id]={v:'ok',r:''}})}
+  else S.machines.push({id:'m'+(nid()),nom:f.nom.trim(),act:f.act,compteur:f.compteur,largeur:f.compteur?0:f.largeur,vmin:f.vmin||5,vmax:f.vmax||15,tarif:f.tarif,photo:f.photo||'',etat:'libre',lieu:li,dernier:'—',cpt:f.compteur?(f.cpt||0):0,qs:f.qs,plan:f.plan,ed:ED(f.qs),rq:'',resa:[]});
   save();view={v:'list',tab:'admin',sub:'mat'};render();toast('Machine enregistrée')};
 }
 
@@ -868,7 +882,7 @@ function render(){
  if(view.v==='medit'){a.innerHTML=meditHTML();bindMedit();return}
  if(view.v==='list'){
   const tab=view.tab==='admin'&&!isAdmin()?'mat':view.tab||'mat';let body='';
-  if(tab==='mat'){const card=m=>{const f=premier(m);return `<button class="card mach" data-id="${esc(m.id)}"><span class="ico">${ICON}</span><span><h3>${esc(m.nom)}</h3><span class="sub">${esc(m.lieu)} · dernier : ${esc(m.dernier)}${m.resa.length?` · ${m.resa.length} réservation${m.resa.length>1?'s':''}`:''}</span></span>${!isMem(m.act)?'<span class="pill off">Non inscrit</span>':''}${m.panne?'<span class="pill pb">En panne</span>':''}<span class="pill ${m.etat}" ${!isMem(m.act)||m.panne?'hidden':''}>${m.etat==='libre'?(f&&f.deb<=TODAY?(f.u===S.me?'Votre tour':'Réservé'):'Disponible'):'Chez '+esc(m.prisSoc||socOf(m.pris))}</span></button>`};
+  if(tab==='mat'){const card=m=>{const f=premier(m);return `<button class="card mach" data-id="${esc(m.id)}">${machIco(m)}<span><h3>${esc(m.nom)}</h3><span class="sub">${esc(m.lieu)} · dernier : ${esc(m.dernier)}${m.resa.length?` · ${m.resa.length} réservation${m.resa.length>1?'s':''}`:''}</span></span>${!isMem(m.act)?'<span class="pill off">Non inscrit</span>':''}${m.panne?'<span class="pill pb">En panne</span>':''}<span class="pill ${m.etat}" ${!isMem(m.act)||m.panne?'hidden':''}>${m.etat==='libre'?(f&&f.deb<=TODAY?(f.u===S.me?'Votre tour':'Réservé'):'Disponible'):'Chez '+esc(m.prisSoc||socOf(m.pris))}</span></button>`};
    if(view.act){const ms=S.machines.filter(m=>m.act===view.act);body=`<button class="back" id="bk">‹ Toutes les activités</button><h2>${esc(view.act)}</h2>${isMem(view.act)?'':`<p class="warn">${pasInscrit(view.act)}</p>`}`+(ms.map(card).join('')||'<p class="hint">Pas encore de matériel dans cette activité.</p>')}
    else{const chez=S.machines.filter(m=>m.pris===S.me),cnt={};S.usages.filter(x=>x.u===S.me).forEach(x=>cnt[x.m]=(cnt[x.m]||0)+1);
     const hab=S.machines.filter(m=>cnt[m.id]&&m.pris!==S.me&&isMem(m.act)).sort((a,b)=>cnt[b.id]-cnt[a.id]).slice(0,3);
@@ -895,7 +909,7 @@ function render(){
  if(view.v==='fiche'){
   const mine=m.etat==='pris'&&(m.pris===S.me||canRelay(m)||canAct(m.act)),f=premier(m),bloque=m.etat==='libre'&&f&&!sameTeam(f.u)&&f.deb<=TODAY,dejaResa=m.resa.some(r=>r.u===S.me);
   const hist=S.usages.filter(x=>x.m===m.id).sort((x,y)=>x.d<y.d?1:-1).slice(0,5),pbs=pbList(m);
-  a.innerHTML=`<h2>${esc(m.nom)}</h2><div class="card"><div class="sub">${esc(m.act)}${m.largeur?' · largeur '+m.largeur+' m':''} · ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])}</div>
+  a.innerHTML=`<h2>${esc(m.nom)}</h2><div class="card">${machBig(m)}<div class="sub">${esc(m.act)}${m.largeur?' · largeur '+m.largeur+' m':''} · ${eur(m.tarif)}/${esc(UNIT[unitOf(m)])}</div>
   <p><b>Lieu :</b> ${esc(m.lieu)}${(l=>l&&l.lat!=null?` · <a ${goAttr(l)}>🧭 S'y rendre</a>`:'')(S.lieux.find(x=>x.n===m.lieu)||m.pos)}<br><b>Dernier utilisateur :</b> ${esc(m.dernier)}${m.compteur?`<br><b>Compteur :</b> ${fr(m.cpt,dec(m.compteur))} ${esc(m.compteur)}`:''}</p>
   <p><b>Dernier état des lieux :</b> ${pbs.length?pbs.join(' ; '):'tout est bon'}${m.rq?`<br><i>« ${esc(m.rq)} »</i>`:''}</p>${phL(m)}</div>
   ${m.panne?`<p class="warn"><b>En panne</b> depuis le ${jour(m.panne.d)} (${esc(m.panne.u)}) : ${esc(m.panne.t)}</p>`:''}
