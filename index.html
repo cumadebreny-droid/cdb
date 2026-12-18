@@ -932,7 +932,7 @@ function render(){
    body=`<div class="card"><b>Mes réservations</b>${mes.length?mes.map(r=>`<div class="slot me"><span class="rk">${r.rang}</span><span><b>${esc(r.m.nom)}</b><br>${jour(r.deb)} → ${jour(r.fin)} (${r.j} j)</span><button class="mini" data-del="${esc(r.m.id)}:${r.id}">Annuler</button></div>`).join(''):'<p class="hint">Aucune. Ouvrez une machine pour réserver.</p>'}</div>`+
    S.machines.map(m=>`<div class="card"><b>${esc(m.nom)}</b>${planRows(m)}</div>`).join('')+`<p class="demo">Dates approximatives, calculées à partir du nombre de jours demandé par chacun.</p>`}
   if(tab==='admin')body=adminHTML();
-  a.innerHTML=socBar()+tabsHTML(tab)+notifHTML()+body+`<button class="lnk" id="mydata">Confidentialité et mes données</button>`;
+  a.innerHTML=socBar()+tabsHTML(tab)+notifHTML()+body+`<button class="lnk" id="mydata">Confidentialité et mes données</button><p class="hint" style="text-align:center;margin-top:4px">Version du 18/12 18h16</p>`;
   bindNotif();$('#chsoc')&&($('#chsoc').onclick=()=>{setSoc('');render()});a.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{view={v:'list',tab:b.dataset.t};render()});
   a.querySelectorAll('.mach').forEach(b=>b.onclick=()=>{view={v:'fiche',id:b.dataset.id,from:view.act};render()});
   a.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{view={v:'list',tab:'mat',act:b.dataset.act};render();scrollTo(0,0)});
